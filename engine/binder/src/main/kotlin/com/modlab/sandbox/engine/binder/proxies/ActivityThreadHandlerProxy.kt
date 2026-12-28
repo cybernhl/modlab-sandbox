@@ -17,6 +17,7 @@ import com.modlab.sandbox.engine.binder.BinderReflection
 import com.modlab.sandbox.engine.binder.LaunchActivityEvent
 import com.modlab.sandbox.engine.binder.LaunchActivityResolution
 import com.modlab.sandbox.engine.binder.ServiceManagerHook
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
@@ -224,12 +225,11 @@ class ActivityThreadHandlerProxy(
     private val newIntentUnwrapperRef = AtomicReference(initialNewIntentUnwrapper)
     private val guestClassLoaderRef = AtomicReference<ClassLoader?>(null)
     private val handlingMessage = AtomicBoolean(false)
+    private val callbackLock = Any()
+    private val displacedCallbacks = CopyOnWriteArrayList<Handler.Callback>()
 
     @Volatile
     private var hookedHandler: Handler? = null
-
-    @Volatile
-    private var previousCallback: Handler.Callback? = null
 
     @Volatile
     private var executeTransactionWhat: Int = DEFAULT_EXECUTE_TRANSACTION_WHAT
@@ -267,20 +267,20 @@ class ActivityThreadHandlerProxy(
         val handler = hookedHandler
             ?: (handlerAdapter.resolveMainHandler() as? AppResult.Success)?.data
             ?: return false
-        val current = (handlerAdapter.getHandlerCallback(handler) as? AppResult.Success)?.data
-        if (current === this) return false
-        previousCallback = current
-        return when (handlerAdapter.setHandlerCallback(handler, this)) {
-            is AppResult.Success -> {
-                hookedHandler = handler
-                true
+        return synchronized(callbackLock) {
+            val current = (handlerAdapter.getHandlerCallback(handler) as? AppResult.Success)?.data
+            if (current === this) {
+                false
+            } else {
+                recordDisplacedCallbackLocked(current)
+                val replaced = handlerAdapter.setHandlerCallback(handler, this) is AppResult.Success
+                if (replaced) hookedHandler = handler
+                replaced
             }
-
-            is AppResult.Failure -> false
         }
     }
 
-    private fun installOnHandler(handler: Handler): BinderHookResult =
+    private fun installOnHandler(handler: Handler): BinderHookResult = synchronized(callbackLock) {
         if (state == BinderProxyState.INSTALLED && hookedHandler === handler) {
             BinderHookResult.Installed(serviceName)
         } else {
@@ -289,6 +289,7 @@ class ActivityThreadHandlerProxy(
                 is AppResult.Success -> mountCallback(handler, existingResult.data)
             }
         }
+    }
 
     private fun mountCallback(handler: Handler, existing: Handler.Callback?): BinderHookResult {
         executeTransactionWhat = handlerAdapter.resolveExecuteTransactionWhat()
@@ -297,7 +298,7 @@ class ActivityThreadHandlerProxy(
             proxyInstance = this
             return markInstalled()
         }
-        previousCallback = existing
+        recordDisplacedCallbackLocked(existing)
         return when (val setResult = handlerAdapter.setHandlerCallback(handler, this)) {
             is AppResult.Failure -> failFromResult(setResult)
 
@@ -308,13 +309,20 @@ class ActivityThreadHandlerProxy(
         }
     }
 
+    private fun recordDisplacedCallbackLocked(callback: Handler.Callback?) {
+        if (callback == null || callback === this) return
+        if (displacedCallbacks.none { it === callback }) {
+            displacedCallbacks.add(0, callback)
+        }
+    }
+
     override fun handleMessage(msg: Message): Boolean {
         if (!handlingMessage.compareAndSet(false, true)) return false
         return try {
             when {
                 msg.what == executeTransactionWhat && handleExecuteTransaction(msg) -> true
                 handlerAdapter.isHostStubServiceMessage(msg, binderContext.hostPackageName) -> false
-                else -> previousCallback?.handleMessage(msg) ?: false
+                else -> displacedCallbacks.any { it.handleMessage(msg) }
             }
         } finally {
             handlingMessage.set(false)

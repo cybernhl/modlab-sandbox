@@ -301,7 +301,12 @@ class DefaultBinderProxyBootstrapStep(
     ): com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate {
         val inner = router.createServiceIntentDelegate()
         return com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate { methodName, intent ->
-            guardRewrite(methodName, inner.rewriteIntent(methodName, intent))
+            val rewritten = inner.rewriteIntent(methodName, intent)
+            if (methodName in SERVICE_LIFECYCLE_GUARD_METHODS) {
+                guardRewrite(methodName, rewritten)
+            } else {
+                rewritten
+            }
         }
     }
 
@@ -389,5 +394,14 @@ class DefaultBinderProxyBootstrapStep(
     companion object {
         private const val TAG = "BinderBootstrap"
         const val CODE_NO_PROXIES_INSTALLED = "ENG_BINDER_NONE_INSTALLED"
+        private val SERVICE_LIFECYCLE_GUARD_METHODS = setOf(
+            "startService",
+            "bindService",
+            "bindServiceInstance",
+            "bindIsolatedService",
+            "stopService",
+            "unbindService",
+            "getIntentSender:service",
+        )
     }
 }

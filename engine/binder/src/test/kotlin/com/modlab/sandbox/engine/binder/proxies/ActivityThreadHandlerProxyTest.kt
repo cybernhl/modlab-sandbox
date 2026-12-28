@@ -287,6 +287,38 @@ class ActivityThreadHandlerProxyTest {
     }
 
     @Test
+    fun `ensureFrontmostCallback preserves multiple displaced guest SDK callbacks in order`() {
+        val handler = mockk<Handler>()
+        val adapter = FakeHandlerAdapter(handlerResult = AppResult.Success(handler))
+        val proxy = ActivityThreadHandlerProxy(binderContext = context, handlerAdapter = adapter)
+        assertInstanceOf(BinderHookResult.Installed::class.java, proxy.install())
+
+        val invocationOrder = mutableListOf<String>()
+        val firstSdk = Handler.Callback { msg ->
+            invocationOrder += "sdk1:${msg.what}"
+            proxy.handleMessage(msg)
+            false
+        }
+        adapter.installedCallback = firstSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        val secondSdk = Handler.Callback { msg ->
+            invocationOrder += "sdk2:${msg.what}"
+            proxy.handleMessage(msg)
+            false
+        }
+        adapter.installedCallback = secondSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        // Re-seating an already-tracked callback must not duplicate it in the dispatch chain.
+        adapter.installedCallback = firstSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        assertFalse(proxy.handleMessage(mockMessage(what = 131, obj = Any())))
+        assertEquals(listOf("sdk2:131", "sdk1:131"), invocationOrder)
+    }
+
+    @Test
     fun `ActivityThreadServiceMessageGuard matches host StubService classes only`() {
         assertTrue(
             ActivityThreadServiceMessageGuard.isHostStubServiceClassName(
