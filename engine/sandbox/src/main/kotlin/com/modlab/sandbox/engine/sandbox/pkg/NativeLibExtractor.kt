@@ -24,7 +24,7 @@ data class PageAlignmentReport(
 /**
  * Extracts `arm64-v8a` native libraries from base/split APKs and verifies ELF 16KB (`0x4000`) alignment.
  */
-class NativeLibExtractor {
+class NativeLibExtractor(private val shimDeployer: GuestHookLibShimDeployer = GuestHookLibShimDeployer()) {
     fun extractArm64Libraries(
         apkFiles: List<File>,
         outputDir: File,
@@ -67,8 +67,7 @@ class NativeLibExtractor {
     }
 
     /**
-     * Streams ELF64 `PT_LOAD` program headers directly from arm64-v8a `.so` entries inside
-     * installed base/split APK ZIP archives without extracting libraries to disk (`extractNativeLibs=false`).
+     * Streams ELF64 `PT_LOAD` headers from arm64-v8a `.so` entries inside APK ZIPs without extraction.
      */
     fun inspectApkArchiveAlignment(apkFiles: List<File>): PageAlignmentReport {
         val checkedNames = LinkedHashSet<String>()
@@ -110,6 +109,7 @@ class NativeLibExtractor {
         } else {
             val purged = purgeConflictingLibraries(outputDir, externalDependencyRoots)
             state.skippedConflicting.addAll(purged)
+            deployShimsForSurvivingLibs(outputDir, externalDependencyRoots, state)
             val surviving = state.extracted.filter { it.isFile }
             val survivingNames = surviving.mapTo(HashSet()) { it.name }
             val unaligned = state.unaligned.filter { it in survivingNames }.sorted()
@@ -124,61 +124,72 @@ class NativeLibExtractor {
         }
     }
 
+    private fun deployShimsForSurvivingLibs(
+        outputDir: File,
+        externalDependencyRoots: List<File>,
+        state: ExtractionAccumulator,
+    ) {
+        val external = GuestHookLibShimDeployer.scanExternalDependencyLibraries(externalDependencyRoots)
+        val survivingRequired = shimDeployer.readRequiredLibraries(outputDir, external, ALWAYS_FORBIDDEN_HOOK_LIBS)
+        shimDeployer.deployIfNeeded(outputDir, survivingRequired).forEach { soName ->
+            val shimFile = File(outputDir, soName)
+            state.extracted.add(shimFile)
+            if (!isElf16KbAligned(shimFile)) state.unaligned.add(soName)
+        }
+    }
+
     /**
-     * Purges any host-conflicting native hook libraries from [libDir].
+     * Purges host-conflicting native hook libraries from [libDir].
      *
-     * `libshadowhook.so` and `libshadowhook_nothing.so` are ALWAYS unconditionally purged
-     * regardless of `DT_NEEDED` (loading a second ShadowHook in the same process crashes `linker64`
-     * with `SIGTRAP`). Non-shadowhook libraries (`libbytehook.so`) are purged unless required via
-     * `DT_NEEDED` by a surviving guest/plugin library.
+     * Unreferenced `REPAIRABLE_HOOK_LIBS` (e.g. `libbytehook.so`) are purged first based strictly
+     * on non-conflicting `DT_NEEDED` entries. `ALWAYS_FORBIDDEN_HOOK_LIBS` (`libshadowhook*.so`)
+     * are purged unless the file matches ModLab's harmless shim SHA-256 AND is still required by
+     * a surviving library or external plugin.
      */
     fun purgeConflictingLibraries(libDir: File, externalDependencyRoots: List<File> = emptyList()): List<String> {
         if (!libDir.isDirectory) return emptyList()
-        val required = requiredLibraryNames(libDir, scanExternalDependencyLibraries(externalDependencyRoots))
-        return CONFLICTING_HOST_HOOK_LIBS.mapNotNull { soName ->
+        val external = GuestHookLibShimDeployer.scanExternalDependencyLibraries(externalDependencyRoots)
+        val nonHookRequired = shimDeployer.readRequiredLibraries(libDir, external, CONFLICTING_HOST_HOOK_LIBS)
+        val purgedRepairable = REPAIRABLE_HOOK_LIBS.mapNotNull { soName ->
             val file = File(libDir, soName)
-            val mustPurge = soName in ALWAYS_FORBIDDEN_HOOK_LIBS || soName !in required
-            if (file.isFile && mustPurge) {
+            if (file.isFile && soName !in nonHookRequired) {
                 file.setWritable(true)
                 if (file.delete()) soName else null
             } else {
                 null
             }
-        }.sorted()
+        }
+        val survivingRequired = shimDeployer.readRequiredLibraries(libDir, external, ALWAYS_FORBIDDEN_HOOK_LIBS)
+        return (purgedRepairable + shimDeployer.purgeForbiddenLibraries(libDir, survivingRequired)).sorted()
     }
 
-    /**
-     * Re-extracts a conflicting hook library that a surviving guest library declares via
-     * `DT_NEEDED` but that was purged by an older build. Existing installs self-heal on hydrate
-     * without requiring a full package reinstall.
-     */
     fun ensureRequiredConflictingLibraries(
         apkFiles: List<File>,
         libDir: File,
         externalDependencyRoots: List<File> = emptyList(),
     ): List<String> {
         if (!libDir.isDirectory) return emptyList()
-        val external = scanExternalDependencyLibraries(externalDependencyRoots)
+        val external = GuestHookLibShimDeployer.scanExternalDependencyLibraries(externalDependencyRoots)
         val readableApks = apkFiles.filter { it.isFile && it.canRead() }
-        if (readableApks.isEmpty() && external.libraryFiles.isEmpty()) return emptyList()
-
         val restored = LinkedHashSet<String>()
-        adoptExternalConflictingLibraries(libDir, external, restored)
-        if (readableApks.isNotEmpty()) {
-            restoreConflictingLibrariesFromApks(readableApks, libDir, external, restored)
+        if (readableApks.isNotEmpty() || external.libraryFiles.isNotEmpty()) {
+            adoptExternalConflictingLibraries(libDir, external, restored)
+            if (readableApks.isNotEmpty()) {
+                restoreConflictingLibrariesFromApks(readableApks, libDir, external, restored)
+            }
         }
+        val survivingRequired = shimDeployer.readRequiredLibraries(libDir, external, ALWAYS_FORBIDDEN_HOOK_LIBS)
+        shimDeployer.purgeForbiddenLibraries(libDir, survivingRequired)
+        restored.addAll(shimDeployer.deployIfNeeded(libDir, survivingRequired))
         return restored.sorted()
     }
 
     private fun adoptExternalConflictingLibraries(
         libDir: File,
-        external: ExternalDependencyScan,
+        external: GuestHookLibShimDeployer.ExternalDependencyScan,
         restored: MutableSet<String>,
     ) {
-        // Downloaded SDK plugins keep their own hook libraries next to their JNI libs, but the
-        // linker namespace only searches the guest native lib dir. Adopt an external copy before
-        // falling back to APK extraction so `libv_repair.so -> libbytehook.so` resolves.
-        requiredLibraryNames(libDir, external)
+        shimDeployer.readRequiredLibraries(libDir, external)
             .filter { it in REPAIRABLE_HOOK_LIBS }
             .forEach { soName ->
                 val outFile = File(libDir, soName)
@@ -196,13 +207,13 @@ class NativeLibExtractor {
     private fun restoreConflictingLibrariesFromApks(
         readableApks: List<File>,
         libDir: File,
-        external: ExternalDependencyScan,
+        external: GuestHookLibShimDeployer.ExternalDependencyScan,
         restored: MutableSet<String>,
     ) {
         var pass = 0
         var keepSearching = true
         while (keepSearching && pass++ < MAX_REPAIR_PASSES) {
-            val missing = requiredLibraryNames(libDir, external)
+            val missing = shimDeployer.readRequiredLibraries(libDir, external)
                 .filter { it in REPAIRABLE_HOOK_LIBS && !File(libDir, it).isFile && it !in restored }
             val restoredThisPass = if (missing.isEmpty()) {
                 0
@@ -248,56 +259,9 @@ class NativeLibExtractor {
         return true
     }
 
-    private fun requiredLibraryNames(
-        libDir: File,
-        external: ExternalDependencyScan = ExternalDependencyScan.EMPTY,
-    ): Set<String> {
-        val required = libDir.listFiles { file -> file.isFile && file.name.endsWith(".so") }
-            ?.toList()
-            ?.flatMapTo(HashSet()) { soFile -> ElfDynamicDependencyReader.readNeededLibraries(soFile) }
-            .orEmpty()
-        return required + external.requiredLibraries
-    }
-
-    internal data class ExternalDependencyScan(
-        val requiredLibraries: Set<String> = emptySet(),
-        val libraryFiles: Map<String, File> = emptyMap(),
-    ) {
-        companion object {
-            val EMPTY = ExternalDependencyScan()
-        }
-    }
-
     /**
-     * Scans guest-writable directories for downloaded SDK plugin libraries. Their `DT_NEEDED`
-     * entries are not visible from the APK-extracted lib dir, but the guest linker namespace still
-     * resolves them against that dir.
-     */
-    internal fun scanExternalDependencyLibraries(roots: List<File>): ExternalDependencyScan {
-        if (roots.isEmpty()) return ExternalDependencyScan.EMPTY
-        val required = HashSet<String>()
-        val files = HashMap<String, File>()
-        var scanned = 0
-        roots.forEach { root ->
-            if (!root.isDirectory) return@forEach
-            for (soFile in root.walkTopDown().onEnter { dir -> !shouldSkipDirectory(dir) }) {
-                if (scanned >= MAX_EXTERNAL_SO_SCAN) return@forEach
-                if (!soFile.isFile || !soFile.name.endsWith(".so")) continue
-                scanned++
-                files.putIfAbsent(soFile.name, soFile)
-                required.addAll(ElfDynamicDependencyReader.readNeededLibraries(soFile))
-            }
-        }
-        return ExternalDependencyScan(requiredLibraries = required, libraryFiles = files)
-    }
-
-    private fun shouldSkipDirectory(dir: File): Boolean =
-        dir.name.startsWith(".") || dir.name.equals("oat", ignoreCase = true)
-
-    /**
-     * Hardens previously extracted `.so` files in [libDir] to read-only (`r-x`, non-writable) so
-     * Android 17+ (`SDK >= 37`) never emits `Attempt to load writable file` warnings or rejects
-     * `dlopen` on future Android releases.
+     * Hardens previously extracted `.so` files in [libDir] to read-only (`r-x`, non-writable) for
+     * Android 17+ (`SDK >= 37`) `dlopen` compliance.
      */
     fun hardenExtractedLibrariesReadOnly(libDir: File): Int {
         if (!libDir.isDirectory) return 0
@@ -397,11 +361,7 @@ class NativeLibExtractor {
         const val CODE_EXTRACT_IO_FAILED = "ENG_PKG_LIB_EXTRACT"
         const val CODE_ABI_UNSUPPORTED = "ENG_PKG_ABI_UNSUPPORTED"
 
-        /**
-         * Host ShadowHook libraries that MUST NEVER be extracted, retained, or restored into any
-         * guest `lib/arm64-v8a/` directory even if declared in `DT_NEEDED`, because loading a
-         * second ShadowHook instance in the same process crashes `linker64` with `SIGTRAP`.
-         */
+        /** ShadowHook libs banned from guest extraction/reuse; only verified harmless shim may exist on demand. */
         val ALWAYS_FORBIDDEN_HOOK_LIBS: Set<String> = setOf(
             "libshadowhook.so",
             "libshadowhook_nothing.so",
@@ -429,20 +389,27 @@ class NativeLibExtractor {
             }.getOrDefault(false)
         }
 
-        fun purgeAlwaysForbiddenHookLibraries(libDir: File): List<String> {
-            if (!libDir.isDirectory) return emptyList()
-            return ALWAYS_FORBIDDEN_HOOK_LIBS.mapNotNull { soName ->
-                val target = File(libDir, soName)
-                if (target.isFile) {
-                    target.setWritable(true)
-                    if (target.delete()) soName else null
-                } else {
-                    null
+        fun purgeAlwaysForbiddenHookLibraries(
+            libDir: File,
+            shimDeployer: GuestHookLibShimDeployer? = null,
+        ): List<String> = if (shimDeployer != null) {
+            shimDeployer.purgeForbiddenLibraries(libDir, requiredLibraries = null)
+        } else {
+            if (!libDir.isDirectory) {
+                emptyList()
+            } else {
+                ALWAYS_FORBIDDEN_HOOK_LIBS.mapNotNull { soName ->
+                    val target = File(libDir, soName)
+                    if (target.isFile) {
+                        target.setWritable(true)
+                        if (target.delete()) soName else null
+                    } else {
+                        null
+                    }
                 }
             }
         }
 
         private const val ARM64_LIB_PREFIX = "lib/${SandboxPathLayout.PRIMARY_ABI}/"
-        private const val MAX_EXTERNAL_SO_SCAN = 4096
     }
 }

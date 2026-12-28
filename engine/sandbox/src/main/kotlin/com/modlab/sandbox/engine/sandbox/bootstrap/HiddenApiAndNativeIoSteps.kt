@@ -15,6 +15,7 @@ import com.modlab.sandbox.engine.nativeio.SandboxIoRuleBuilder
 import com.modlab.sandbox.engine.sandbox.path.SandboxPathLayout
 import com.modlab.sandbox.engine.sandbox.path.guestDirectoriesToProvision
 import com.modlab.sandbox.engine.sandbox.path.logsDir
+import com.modlab.sandbox.engine.sandbox.pkg.GuestHookLibShimDeployer
 import com.modlab.sandbox.engine.sandbox.pkg.NativeLibExtractor
 import com.modlab.sandbox.engine.stealth.path.StealthVirtualCodePath
 import com.modlab.sandbox.engine.stealth.path.VisibleCodePaths
@@ -86,6 +87,7 @@ class DefaultNativeIoBootstrapStep(
     private val nativeIoClient: NativeIoEngineClient = DefaultNativeIoEngineClient,
     private val fileExists: (String) -> Boolean = { path -> File(path).isFile },
     private val dirHasNativeLibs: (String) -> Boolean = NativeLibExtractor::isSafeRealNativeLibDir,
+    private val shimDeployer: GuestHookLibShimDeployer? = null,
 ) : NativeIoBootstrapStep {
     override fun initializeAndActivate(request: GuestBootstrapRequest): AppResult<NativeIoStatus> {
         val layout = SandboxPathLayout(request.sandboxRoot)
@@ -127,8 +129,10 @@ class DefaultNativeIoBootstrapStep(
             cmdlineFile.parentFile?.mkdirs()
             val processLabel = resolvedProcessName.ifBlank { packageName }
             cmdlineFile.writeBytes(processLabel.toByteArray(Charsets.UTF_8) + 0.toByte())
-            com.modlab.sandbox.engine.sandbox.pkg.NativeLibExtractor
-                .purgeAlwaysForbiddenHookLibraries(File(layout.nativeLibDir(userId, packageName)))
+            NativeLibExtractor.purgeAlwaysForbiddenHookLibraries(
+                libDir = File(layout.nativeLibDir(userId, packageName)),
+                shimDeployer = shimDeployer,
+            )
             val externalRoot = File(layout.externalStorageDir(userId))
             exemptPrefixes
                 .mapNotNull { prefix ->

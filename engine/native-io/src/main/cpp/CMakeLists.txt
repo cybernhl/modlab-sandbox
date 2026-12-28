@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(modlab_native_io LANGUAGES CXX)
+project(modlab_native_io LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -66,4 +66,45 @@ if(MODLAB_PLT_BACKEND STREQUAL "BYTEHOOK")
     target_link_libraries(modlab_io PRIVATE bytehook::bytehook dl log)
 else()
     target_link_libraries(modlab_io PRIVATE dl log)
+endif()
+
+add_library(modlab_guest_shadowhook_shim SHARED
+    guest_shadowhook_shim.c
+)
+
+set_target_properties(modlab_guest_shadowhook_shim PROPERTIES
+    OUTPUT_NAME "modlab_guest_shadowhook_shim"
+    NO_SONAME ON
+)
+
+target_compile_options(modlab_guest_shadowhook_shim PRIVATE
+    -fvisibility=hidden
+    -Wall
+    -Wextra
+    -Os
+)
+
+target_link_options(modlab_guest_shadowhook_shim PRIVATE
+    -Wl,-z,max-page-size=16384
+    -Wl,--gc-sections
+    -Wl,-soname,libshadowhook.so
+)
+
+target_link_libraries(modlab_guest_shadowhook_shim PRIVATE dl)
+
+if(DEFINED MODLAB_SHIM_STAGE_DIR AND NOT MODLAB_SHIM_STAGE_DIR STREQUAL "")
+    if(CMAKE_STRIP)
+        add_custom_command(TARGET modlab_guest_shadowhook_shim POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${MODLAB_SHIM_STAGE_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:modlab_guest_shadowhook_shim>" "${MODLAB_SHIM_STAGE_DIR}/modlab_guest_shadowhook_shim.arm64.so"
+            COMMAND "${CMAKE_STRIP}" --strip-unneeded "${MODLAB_SHIM_STAGE_DIR}/modlab_guest_shadowhook_shim.arm64.so"
+            COMMENT "Staging stripped 16KB guest ShadowHook shim"
+        )
+    else()
+        add_custom_command(TARGET modlab_guest_shadowhook_shim POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${MODLAB_SHIM_STAGE_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:modlab_guest_shadowhook_shim>" "${MODLAB_SHIM_STAGE_DIR}/modlab_guest_shadowhook_shim.arm64.so"
+            COMMENT "Staging 16KB guest ShadowHook shim"
+        )
+    endif()
 endif()
