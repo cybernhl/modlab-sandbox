@@ -57,6 +57,8 @@ class PackageManagerProxyStealthTest {
         fun queryIntentReceivers(intent: Intent, resolvedType: String?, flags: Long, userId: Int): Any?
 
         fun queryIntentContentProviders(intent: Intent, resolvedType: String?, flags: Long, userId: Int): Any?
+
+        fun resolveIntent(intent: Intent, resolvedType: String?, flags: Long, userId: Int): ResolveInfo?
     }
 
     @Test
@@ -239,6 +241,34 @@ class PackageManagerProxyStealthTest {
             ),
             filteredCalls,
         )
+    }
+
+    @Test
+    fun `unmatched intent queries targeting guest package never rewrite to host PMS and resolveIntent hides host`() {
+        val guestLaunchIntent = mockk<Intent>(relaxed = true)
+        every { guestLaunchIntent.`package` } returns GUEST_PKG
+        every { guestLaunchIntent.component } returns null
+
+        val implicitIntent = mockk<Intent>(relaxed = true)
+        every { implicitIntent.`package` } returns null
+        every { implicitIntent.component } returns null
+
+        val target = mockk<FakeStealthPackageManager>(relaxed = true)
+        every { target.resolveIntent(any(), any(), any(), any()) } returns resolveActivity(HOST_PKG)
+        every { target.queryIntentActivities(any(), any(), any(), any()) } returns listOf(resolveActivity(HOST_PKG))
+
+        val delegate = object : VirtualPackageDelegate {
+            override fun isHiddenPackage(packageName: String): Boolean = packageName == HOST_PKG
+        }
+        val pm = createProxy(target, delegate)
+
+        @Suppress("UNCHECKED_CAST")
+        val guestList = pm.queryIntentActivities(guestLaunchIntent, null, 0L, 0) as List<ResolveInfo>
+        assertTrue(guestList.isEmpty())
+        assertNull(pm.resolveIntent(guestLaunchIntent, null, 0L, 0))
+        verify(exactly = 0) { target.queryIntentActivities(any(), any(), any(), any()) }
+
+        assertNull(pm.resolveIntent(implicitIntent, null, 0L, 0))
     }
 
     private fun createProxy(

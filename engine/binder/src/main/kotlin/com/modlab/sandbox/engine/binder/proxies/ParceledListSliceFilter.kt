@@ -29,6 +29,24 @@ object ParceledListSliceFilter {
         else -> result
     }
 
+    fun wrapAsParceledListSlice(items: List<*>): Any {
+        val copy = ArrayList(items)
+        val sliceClass = (
+            BinderReflection.findClass(PARCELED_LIST_SLICE_CLASS, PackageManagerProxy.SERVICE_NAME)
+                as? AppResult.Success
+            )?.data ?: return copy
+        BinderReflection.ensureHiddenApiExempt()
+        val listCtor = sliceClass.declaredConstructors.firstOrNull {
+            it.parameterTypes.contentEquals(arrayOf(List::class.java))
+        }
+        return listCtor?.let { ctor ->
+            runCatching {
+                ctor.isAccessible = true
+                ctor.newInstance(copy)
+            }.getOrNull()
+        } ?: copy
+    }
+
     fun extractPackageName(item: Any?): String? = when (item) {
         is PackageInfo -> item.packageName
         is ApplicationInfo -> item.packageName

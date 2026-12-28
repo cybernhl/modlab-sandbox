@@ -39,6 +39,8 @@ interface ActivityThreadHandlerAdapter {
     fun applyRewrite(launchItem: Any, intent: Intent?, activityInfo: ActivityInfo?): AppResult<Unit>
 
     fun requeueMessage(handler: Handler, message: Message): Boolean
+
+    fun isHostStubServiceMessage(message: Message, hostPackageName: String): Boolean = false
 }
 
 internal object DefaultActivityThreadHandlerAdapter : ActivityThreadHandlerAdapter {
@@ -155,6 +157,9 @@ internal object DefaultActivityThreadHandlerAdapter : ActivityThreadHandlerAdapt
 
     override fun requeueMessage(handler: Handler, message: Message): Boolean =
         handler.sendMessageAtFrontOfQueue(Message.obtain(message))
+
+    override fun isHostStubServiceMessage(message: Message, hostPackageName: String): Boolean =
+        ActivityThreadServiceMessageGuard.isHostStubServiceMessage(message, hostPackageName)
 
     private fun resolveHandlerField(atClass: Class<*>, activityThread: Any): AppResult<Handler> {
         val fieldResult = BinderReflection.getFieldValue(
@@ -306,10 +311,10 @@ class ActivityThreadHandlerProxy(
     override fun handleMessage(msg: Message): Boolean {
         if (!handlingMessage.compareAndSet(false, true)) return false
         return try {
-            if (msg.what == executeTransactionWhat && handleExecuteTransaction(msg)) {
-                true
-            } else {
-                previousCallback?.handleMessage(msg) ?: false
+            when {
+                msg.what == executeTransactionWhat && handleExecuteTransaction(msg) -> true
+                handlerAdapter.isHostStubServiceMessage(msg, binderContext.hostPackageName) -> false
+                else -> previousCallback?.handleMessage(msg) ?: false
             }
         } finally {
             handlingMessage.set(false)

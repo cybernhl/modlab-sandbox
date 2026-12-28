@@ -198,6 +198,7 @@ class AndroidApkPackageParser(private val context: Context, private val pathLayo
             labelRes = labelRes,
             isTranslucent = isTranslucent,
             enabled = enabled,
+            targetActivity = targetActivity?.takeIf { it.isNotBlank() }?.let { normalizeClassName(pkgName, it) },
             metaData = extractMetaEntries(metaData),
         )
     }

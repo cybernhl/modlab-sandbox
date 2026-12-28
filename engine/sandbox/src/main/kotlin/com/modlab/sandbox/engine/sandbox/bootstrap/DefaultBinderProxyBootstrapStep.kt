@@ -129,7 +129,7 @@ class DefaultBinderProxyBootstrapStep(
             newIntentUnwrapper = NewIntentUnwrapper(::unwrapNewIntentWithGuestLoader),
             sharedActivityThreadHandlerProxy = handlerHolder.current(),
             activityStartIntentDelegate = createGuardedStartActivityDelegate(router),
-            activityServiceIntentDelegate = router.createServiceIntentDelegate(),
+            activityServiceIntentDelegate = createGuardedServiceIntentDelegate(router),
             virtualPackageDelegate = virtualDelegate,
             jobInfoDelegate = GuestJobInfoRewriter(
                 hostPackageName = request.hostPackageName,
@@ -293,6 +293,15 @@ class DefaultBinderProxyBootstrapStep(
                 resolvedType: String?,
             ): android.content.Intent? =
                 guardRewrite(methodName, inner.rewriteStartIntent(methodName, intent, hasResultTo, resolvedType))
+        }
+    }
+
+    internal fun createGuardedServiceIntentDelegate(
+        router: GuestSlotProcessRouter,
+    ): com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate {
+        val inner = router.createServiceIntentDelegate()
+        return com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate { methodName, intent ->
+            guardRewrite(methodName, inner.rewriteIntent(methodName, intent))
         }
     }
 

@@ -50,6 +50,7 @@ data class VirtualComponentRecord(
     val multiprocess: Boolean = false,
     val isTranslucent: Boolean = false,
     val enabled: Boolean = true,
+    val targetActivity: String? = null,
     val metaData: List<VirtualMetaEntry> = emptyList(),
 ) {
     companion object {
