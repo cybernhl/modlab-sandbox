@@ -32,9 +32,15 @@ $TempDir = Join-Path $env:TEMP ("modlab_16kb_check_" + [Guid]::NewGuid().ToStrin
 New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
 $FirstPartyLibs = @("libmodlab_io.so", "libmodlab_xposed.so")
+$ForbiddenHostLibs = @("libbytehook.so", "libmodlab_guest_shadowhook_shim.so")
+$ShimAssetEntryName = "assets/modlab_guest_shadowhook_shim.arm64.so"
 $FirstPartyFailures = @()
+$ForbiddenHostFound = @()
 $ThirdPartyUnaligned = @()
 $NonArm64Found = @()
+$ShimAssetFound = $false
+$ShimAssetAligned = $false
+$ShimSonameOk = $false
 
 try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -45,6 +51,9 @@ try {
             if (-not $Entry.FullName.StartsWith("lib/arm64-v8a/")) {
                 $NonArm64Found += $Entry.FullName
                 continue
+            }
+            if ($ForbiddenHostLibs -contains $Entry.Name) {
+                $ForbiddenHostFound += $Entry.FullName
             }
             $OutPath = Join-Path $TempDir $Entry.Name
             [System.IO.Compression.ZipFileExtensions]::ExtractToFile($Entry, $OutPath, $true)
@@ -70,6 +79,29 @@ try {
                 }
             }
         }
+        $ShimEntry = $Zip.Entries | Where-Object { $_.FullName -eq $ShimAssetEntryName } | Select-Object -First 1
+        if ($ShimEntry) {
+            $ShimAssetFound = $true
+            $ShimPath = Join-Path $TempDir "modlab_guest_shadowhook_shim.arm64.so"
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($ShimEntry, $ShimPath, $true)
+            $ShimLoadLines = & $ReadElf -l $ShimPath | Select-String "^\s*LOAD\s+"
+            $ShimAllAligned = $true
+            $ShimAligns = @()
+            foreach ($Line in $ShimLoadLines) {
+                $Tokens = ($Line.Line.Trim() -split "\s+")
+                $AlignToken = $Tokens[-1]
+                $ShimAligns += $AlignToken
+                $AlignVal = [Convert]::ToInt64($AlignToken.Replace("0x", ""), 16)
+                if ($AlignVal -lt 16384) {
+                    $ShimAllAligned = $false
+                }
+            }
+            $ShimAssetAligned = $ShimAllAligned
+            $ShimDynLines = & $ReadElf -d $ShimPath | Select-String "SONAME"
+            $ShimSonameOk = [bool]($ShimDynLines | Where-Object { $_.Line -match "\[libshadowhook\.so\]" })
+            $ShimTag = if ($ShimAssetAligned -and $ShimSonameOk) { "[16KB OK]" } else { "[FAIL]" }
+            Write-Host ("  {0,-11} {1,-36} Align={2} SONAME_OK={3}" -f $ShimTag, $ShimAssetEntryName, ($ShimAligns -join ", "), $ShimSonameOk)
+        }
     } finally {
         $Zip.Dispose()
     }
@@ -81,11 +113,23 @@ if ($NonArm64Found.Count -gt 0) {
     throw "Non-arm64-v8a native libraries detected (violates arm64-v8a-only redline): $($NonArm64Found -join ', ')"
 }
 
+if ($ForbiddenHostFound.Count -gt 0) {
+    throw "Forbidden host native libraries detected in lib/: $($ForbiddenHostFound -join ', ')"
+}
+
 if ($FirstPartyFailures.Count -gt 0) {
     throw "First-party native libraries failed 16KB (0x4000) alignment check: $($FirstPartyFailures -join ', ')"
 }
 
-Write-Host "`nFirst-party native libraries (libmodlab_io.so, libmodlab_xposed.so): ALL 16KB ALIGNED (0x4000)." -ForegroundColor Green
+if (-not $ShimAssetFound) {
+    throw "Missing required guest ShadowHook shim asset: $ShimAssetEntryName"
+}
+
+if (-not $ShimAssetAligned -or -not $ShimSonameOk) {
+    throw "Guest ShadowHook shim failed check: aligned16k=$ShimAssetAligned sonameOk=$ShimSonameOk"
+}
+
+Write-Host "`nFirst-party native libraries + guest ShadowHook shim asset: ALL 16KB ALIGNED (0x4000), host lib/ clean." -ForegroundColor Green
 if ($ThirdPartyUnaligned.Count -gt 0) {
     Write-Host "Notice - Third-party prebuilt libraries still at 4KB (0x1000): $($ThirdPartyUnaligned -join ', ')" -ForegroundColor Yellow
     Write-Host "  -> Prebuilt org.lsposed.lsplant:6.4 AARs ship 4KB liblsplant.so; upgrade NDK to r27+ and build LSPlant static target from source before 16KB hardware release." -ForegroundColor Yellow

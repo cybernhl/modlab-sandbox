@@ -14,7 +14,7 @@
 | 函数参数个数 | ≤ 4 个 | **6 个** | Detekt `LongParameterList` |
 | 函数圈复杂度 | ≤ 8 | **12** | Detekt `CyclomaticComplexMethod` |
 | 嵌套深度 | ≤ 3 层 | **4 层** | Detekt `NestedBlockDepth` |
-| C / C++ 单文件行数 | ≤ 300 行 | **400 行** | Code Review + 按职责拆分 |
+| C / C++ 单文件行数 | ≤ 300 行 | **400 行** | Gradle `checkCppFileLineLimits` (`verifyAll`) + Code Review |
 | 单行最大字符数 | ≤ 100 | **120** | Spotless (ktlint) / `clang-format` |
 
 ---
@@ -53,10 +53,12 @@
 
 ---
 
-## 4. C++20 Native 规范（`engine:native-io` / `engine:xposed`）
+## 4. C / C++20 Native 规范（`engine:native-io` / `engine:xposed`）
 
-- 遵循 `config/clang-format/.clang-format`（基于 Google C++20 风格，4 空格缩进，120 列宽）。
+- 遵循 `config/clang-format/.clang-format`（基于 Google C++20 风格，4 空格缩进，120 列宽）；单文件硬上限 400 行，由 `verifyAll` 内置的 `checkCppFileLineLimits` 自动拦截。
 - `engine:native-io` 中 POSIX IO 回调与路径规则**严禁直接包含 `<bytehook.h>` 或 `<lsplt.hpp>`**，必须经由 `plt_hook_backend.h` 解耦。
+- `seccomp` / `SIGSYS` 处理函数必须 100% 异步信号安全（零堆分配、零互斥锁、零 `std::string`），栈帧严格控制在 16KB `sigaltstack` 安全预算内（目标 `< 3 KB`），非自有 `SIGSYS` 必须透传原处理器。
+- `/proc/*/maps` 与 `smaps` 规范化严禁粗暴删行制造可执行页洞；PLT 与 `seccomp` 必须共享无锁 `(fd, kind, tid)` `proc_vfd_table`。
 - 禁止手动 `malloc`/`free` 返回给调用方导致内存泄漏；路径拼装优先使用栈缓冲或 RAII 容器。
 - 严格管理 JNI 局部引用（`ScopedLocalRef`），避免热路径（如 IO Hook）产生局部引用表溢出。
-- 所有 CMake 目标必须显式链接 `-Wl,-z,max-page-size=16384` 并启用 `-fvisibility=hidden`。
+- 所有 CMake 目标必须显式链接 `-Wl,-z,max-page-size=16384` 并启用 `-fvisibility=hidden`；面向客体按需部署的空壳 Shim（`guest_shadowhook_shim.c`）必须隔离打包进 `assets/`，严禁泄漏进宿主 `jniLibs/`，且不得包含宿主包名或引擎特征字符串。
