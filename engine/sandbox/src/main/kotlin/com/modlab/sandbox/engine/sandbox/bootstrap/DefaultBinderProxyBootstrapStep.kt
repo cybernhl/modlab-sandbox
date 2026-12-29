@@ -142,6 +142,13 @@ class DefaultBinderProxyBootstrapStep(
             taskDescriptionProtector = GuestTaskDescriptionPatcher.createProtector(),
             notificationIconConverter = GuestNotificationIconConverter.create(),
             packageInstallerDelegate = packageInstallerDelegate,
+            visualUserSelectedGrantedProvider = {
+                runCatching {
+                    guestContextProvider()?.checkSelfPermission(
+                        android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                    ) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+            },
         )
     }
 
@@ -228,6 +235,7 @@ class DefaultBinderProxyBootstrapStep(
         userId = request.packageRecord.userId,
         hostUid = request.hostUid,
         slotIndex = request.slotIndex,
+        guestTargetSdkVersion = request.packageRecord.targetSdkVersion,
         authorityMappings = intentRewriter.currentAuthorityMappings(),
         onDiagnostic = { err ->
             logger.w(

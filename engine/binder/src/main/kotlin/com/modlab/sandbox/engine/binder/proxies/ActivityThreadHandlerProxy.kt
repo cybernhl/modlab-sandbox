@@ -215,6 +215,7 @@ class ActivityThreadHandlerProxy(
     private val handlerAdapter: ActivityThreadHandlerAdapter = DefaultActivityThreadHandlerAdapter,
     initialCallback: ActivityLaunchCallback = ActivityLaunchCallback.PASS_THROUGH,
     initialNewIntentUnwrapper: NewIntentUnwrapper? = null,
+    initialPermissionResultRewriter: PermissionResultTransactionRewriter? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -223,6 +224,7 @@ class ActivityThreadHandlerProxy(
     Handler.Callback {
     private val launchCallbackRef = AtomicReference(initialCallback)
     private val newIntentUnwrapperRef = AtomicReference(initialNewIntentUnwrapper)
+    private val permissionResultRewriterRef = AtomicReference(initialPermissionResultRewriter)
     private val guestClassLoaderRef = AtomicReference<ClassLoader?>(null)
     private val handlingMessage = AtomicBoolean(false)
     private val callbackLock = Any()
@@ -244,6 +246,12 @@ class ActivityThreadHandlerProxy(
         get() = newIntentUnwrapperRef.get()
         set(value) {
             newIntentUnwrapperRef.set(value)
+        }
+
+    var permissionResultRewriter: PermissionResultTransactionRewriter?
+        get() = permissionResultRewriterRef.get()
+        set(value) {
+            permissionResultRewriterRef.set(value)
         }
 
     var guestClassLoader: ClassLoader?
@@ -333,6 +341,7 @@ class ActivityThreadHandlerProxy(
         val clientTransaction = msg.obj ?: return false
         val guestLoader = guestClassLoaderRef.get()
         NewIntentTransactionUnwrapper.unwrapTransaction(clientTransaction, newIntentUnwrapperRef.get(), guestLoader)
+        permissionResultRewriterRef.get()?.rewriteTransaction(clientTransaction)
         val launchItem = handlerAdapter.extractLaunchActivityItem(clientTransaction) ?: return false
         val event = handlerAdapter.readLaunchEvent(clientTransaction, launchItem)
         val resolution = invokeLaunchCallback(event)

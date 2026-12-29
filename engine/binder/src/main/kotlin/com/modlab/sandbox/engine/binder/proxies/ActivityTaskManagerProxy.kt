@@ -44,6 +44,7 @@ class ActivityTaskManagerProxy(
     serviceManagerHook: ServiceManagerHook = ServiceManagerHook.Default,
     private val startIntentDelegate: ActivityStartIntentDelegate? = null,
     private val taskDescriptionProtector: TaskDescriptionProtector? = null,
+    private val legacyStorageBridge: LegacyStoragePermissionBridge? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -114,6 +115,7 @@ class ActivityTaskManagerProxy(
             val hasResultTo = invocation.args.any { it is IBinder }
             applyIntentDelegate(invocation.args, invocation.method.name, delegate, hasResultTo)
         }
+        legacyStorageBridge?.rewriteRequestPermissionsStartArgs(invocation.args)
         invocation.rewriteArgs(RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY)
         return invocation.proceed()
     }

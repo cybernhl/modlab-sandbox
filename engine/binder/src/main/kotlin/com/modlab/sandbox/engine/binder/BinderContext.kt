@@ -14,7 +14,15 @@ data class BinderContext(
     val onDiagnostic: (EngineError.Binder) -> Unit = {},
     val guestProcessName: String = guestPackageName,
     val slotIndex: Int = UNSET_SLOT,
+    val guestTargetSdkVersion: Int = UNSET_TARGET_SDK,
 ) {
+    /**
+     * Returns `true` when the guest targets API 32 or lower and therefore expects legacy
+     * `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` runtime permission semantics.
+     */
+    val requiresLegacyStoragePermissionBridge: Boolean
+        get() = guestTargetSdkVersion in 1..LEGACY_STORAGE_MAX_TARGET_SDK
+
     /**
      * Constructs an [EngineError.Binder], enriches it with identity metadata, and emits it to [onDiagnostic].
      */
@@ -47,5 +55,7 @@ data class BinderContext(
     companion object {
         const val UNSET_UID = -1
         const val UNSET_SLOT = -1
+        const val UNSET_TARGET_SDK = 0
+        const val LEGACY_STORAGE_MAX_TARGET_SDK = 32
     }
 }

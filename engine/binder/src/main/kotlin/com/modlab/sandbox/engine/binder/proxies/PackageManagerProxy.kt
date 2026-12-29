@@ -48,6 +48,7 @@ class PackageManagerProxy(
     serviceManagerHook: ServiceManagerHook = ServiceManagerHook.Default,
     private val virtualPackageDelegate: VirtualPackageDelegate? = null,
     private val packageInstallerProxy: PackageInstallerProxy? = null,
+    private val legacyStorageBridge: LegacyStoragePermissionBridge? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -100,11 +101,13 @@ class PackageManagerProxy(
             "getComponentEnabledSetting",
             interceptor = MethodInterceptor { interceptComponentEnabledSetting(it) },
         )
+        registerInterceptor("queryContentProviders", RewriteArgsInterceptor())
         registerInterceptors(
-            "queryContentProviders",
             "checkPermission",
             "checkUidPermission",
-            interceptor = RewriteArgsInterceptor(),
+            interceptor = MethodInterceptor { inv ->
+                legacyStorageBridge?.interceptCheckPermissionOrProceed(inv) ?: RewriteArgsInterceptor().intercept(inv)
+            },
         )
         registerInterceptor("canRequestPackageInstalls") { interceptCanRequestPackageInstalls(it) }
         registerInterceptor("getPackageInstaller") { interceptGetPackageInstaller(it) }
