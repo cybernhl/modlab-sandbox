@@ -119,6 +119,7 @@ data class VirtualComponentDto(
     val multiprocess: Boolean = false,
     val isTranslucent: Boolean = false,
     val enabled: Boolean = true,
+    val targetActivity: String? = null,
     val metaData: List<VirtualMetaEntryDto> = emptyList(),
 )
 

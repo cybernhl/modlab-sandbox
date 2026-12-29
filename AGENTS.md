@@ -13,27 +13,41 @@
      - **严禁引入旧版 Xposed API 82 (`de.robv.android.xposed.*`)、Pine 或 SandHook**；
      - 开发 `engine:xposed` 与 `sdk:hook-dsl` 时，**必须严格遵循 `libxposed API 102` 的拦截器链（`Chain`）签名**（如 `Hooker.intercept(chain: Chain)` / `chain.proceed(...)`），**禁止误用 API 100 的旧式分离 `before`/`after` 接口签名**。
    - **Native IO 拦截**：统一通过 `engine/native-io/src/main/cpp/plt_hook_backend.h` 定义的 **`PltHookBackend`** 抽象接口访问。默认编译期后端为 **`MODLAB_PLT_BACKEND=LSPLT`**（`gradle.properties` 中 `modlab.pltBackend=LSPLT`）：纯 C++20 `ElfGotPatcher` + `ProcMapsProtector`（精确按 `/proc/self/maps` 原权限恢复 RELRO/可写段，避免 `rw-` 被误降为 `r--`）+ `DlopenPltMonitor`（仅监听 `libnativeloader.so` 与非系统/客体库的公开 C ABI `dlopen`/`android_dlopen_ext`/`__loader_*`，并使用 ARM64 `xpaclri` (`hint #7`) 剥离返回地址 PAC 位），**默认 APK 中彻底移除 `libbytehook.so`**；同时保留 `-Pmodlab.pltBackend=BYTEHOOK` 一键回退对比能力。**严禁在 POSIX IO 路径重定向规则、`/proc` 虚拟化与回调代码中直接 `#include <bytehook.h>` 或调用 ByteHook 宏**，也严禁手写 `ArtMethod` 偏移修改或引入预编译 Dobby 静态库。
-   - **冲突 Native Hook 库防护**：`NativeLibExtractor` 禁止向客体独立 `lib/arm64-v8a` 解压与宿主共享进程冲突的 `libshadowhook.so`、`libshadowhook_nothing.so`、`libbytehook.so`（防止双份 Hook 库同时改写 `linker64` 触发 `SIGTRAP`）。
+   - **冲突 Native Hook 库防护**：
+     - **严禁客体自带真实 `libshadowhook.so` / `libshadowhook_nothing.so`**：`NativeLibExtractor` 100% 禁止提取客体 APK 内自带的真实 `libshadowhook*.so`，且 `isSafeRealNativeLibDir` 拒绝复用含真实 `libshadowhook*.so` 的宿主机 `nativeLibraryDir`（防双份 ShadowHook 同进程改写 `linker64` 触发 `SIGTRAP`）。
+     - **按需部署无害空壳 Shim**：仅当客体或外部插件的存活 `.so` 存在 `DT_NEEDED` 依赖 `libshadowhook*.so` 时，由 `GuestHookLibShimDeployer` 将构建期隔离打包在 `assets/modlab_guest_shadowhook_shim.arm64.so` 的 16KB 对齐、零 `linker64` 修改空壳 Shim（含完整 ShadowHook 1.x/2.x C ABI 与 `com.bytedance.shadowhook.ShadowHook` JNI 桩）部署为只读 `libshadowhook.so`；清理/启动时通过 SHA-256 校验保留合法 Shim、立即删除任何真实或被篡改的 `libshadowhook*.so`。无依赖的普通应用绝不部署该文件。
+     - **`LSPLT` 下按 `DT_NEEDED` 保留客体 `libbytehook.so`**：宿主 APK 在 `LSPLT` 后端下保持 **0 宿主 `libbytehook.so`**；客体目录中的 `libbytehook.so` 仅在被非冲突业务/插件 `.so` 的 `DT_NEEDED` 强依赖时保留或自愈恢复。
    - **隐藏 API 绕过**：统一使用 **`AndroidHiddenApiBypass`**（`6.2`）+ 轻量 Kotlin 反射封装；**严禁引入 APT 反射代码生成器**。
-4. **Binder Proxy 抗版本变更红线**：
-   - 每个核心系统服务代理必须独立成文件（1 Service = 1 File，当前已覆盖 23 个核心系统服务）；未单列的次级 Java AIDL 服务由 `ServiceManagerFallbackHook` + `GenericPackageRewriteProxy`（含 `ServiceManager.sCache` 清扫与底层 HAL/图形服务黑名单排除）统一兜底清洗包名与 `AttributionSource`。
+4. **Binder 回环与零框架 ART Hook / 零 `InMemoryDexClassLoader` 红线**：
+   - 沙盒引擎自身统一采用 **`RegisterNatives(BinderProxy.transactNative)` + 系统 `IXxx$Stub` 本地回环反序列化**（含 23 个专属服务代理 + 动态 Stub 生成写入只读磁盘 DEX 并经标准 `PathClassLoader` 加载），**严禁修改 `ServiceManager.sCache`、`sServiceManager` 或各 Manager 挂载 JDK 动态代理**，**严禁用 LSPlant Hook 任何 Android 系统框架类**，**严禁使用 `InMemoryDexClassLoader`**。
+   - LSPlant + `libxposed API 102` 仅服务于用户启用的 Xposed 模块；无命中模块且启用 `lazyLoadXposedRuntime` 时严禁强拉 LSPlant；回环内部转发必须经过 `XposedInternalBypass` 防止模块递归。
    - 参数改写必须使用 `TypeBasedArgRewriter` 按**参数类型或语义特征**匹配，**严禁硬编码参数下标**（如 `args[2] = hostPkg`）。
    - 客体 `ContextImpl` 归属身份统一由 `GuestContextIdentityPatcher` 对齐宿主 `mOpPackageName`/`mAttributionSource`（保留 `mBasePackageName` 为客体包名），覆盖 `AudioTrack`/`AudioFlinger`/`ClipboardManager` 等原生与框架调用。
-5. **模块单向依赖禁区**：
+5. **`seccomp` / `SIGSYS` 异步信号安全与栈预算红线**：
+   - `SIGSYS` 处理路径必须 100% 异步信号安全（零 `malloc`/`new`/互斥锁/`std::string`，仅使用栈缓冲 + 无锁 `SeccompFlatSnapshot` + `modlab_raw_syscall6`）；关键分发函数控制栈帧远低于 16KB `sigaltstack`（目标 `< 3 KB`，必要时标注 `__attribute__((noinline))`），非自有 `SIGSYS` 必须透明透传原处理器。
+6. **全局单槽点链式共存与宿主消息隔离红线**：
+   - 接管 `ActivityThread.mH.mCallback` 等进程级单槽回调点时，必须以线程安全、去重的有序链（如 `CopyOnWriteArrayList`）保留全部被顶替的客体 SDK 回调，禁止单字段覆盖丢弃。
+   - 宿主 `StubService$P*` 的内部生命周期消息（`CREATE_SERVICE` / `SERVICE_ARGS` / `STOP_SERVICE` / `BIND_SERVICE` / `UNBIND_SERVICE`）必须屏蔽客体 `mCallback` 劫持直达 `ActivityThread$H`；重排守卫仅限必要 Service 生命周期方法，禁止在无关广播路径滥用。
+7. **可见代码路径单一真源与沙盒内升级三重校验红线**：
+   - `PackageManager`、`LoadedApk`、`/proc/self/maps`、`readlink` 与 Native IO 的代码路径必须统一经由 `StealthVirtualCodePath.resolveVisiblePaths(...)`；走真实安装布局（`usesRealInstallLayout == true`）时严禁再叠加冗余 IO 重定向。
+   - 复用宿主机真实安装路径前必须同时校验 **`versionCode` + `base.apk` 文件大小 + split APK 数量 + `realInstallNativeLibDirSafe`**，确保沙盒内升级/降级/替换后透明加载沙盒新版。
+8. **`/proc/*/maps` 零页洞与共享无锁 vfd 表红线**：
+   - `maps` / `smaps` 规范化严禁粗暴删行制造可执行页洞（使用匿名化或截断标签规范化代替）；PLT 与 `seccomp` 双路径必须共享同一无锁 `(fd, kind, tid)` `proc_vfd_table`，确保 `/proc/<pid>/task/<tid>/*` 与 `/proc/thread-self/*` 跨通道 `readlinkat` 一致还原。
+9. **模块单向依赖禁区**：
    - `feature:*` 之间**禁止**互相依赖。
    - `feature:*` 与 `core:*` **禁止**依赖 `engine:sandbox`、`engine:binder`、`engine:native-io`、`engine:xposed`、`engine:stealth`；只能依赖 `engine:api`。
    - `engine:binder`、`engine:native-io`、`engine:xposed`、`engine:stealth` 四者平级隔离，禁止互相依赖，仅由 `engine:sandbox` 统一编排。
    - `core:model` 与 `core:error` 必须保持为纯 JVM Kotlin 模块，禁止依赖 Android SDK。
-6. **UI 与动效规范红线（Pixel Android 17 M3 Expressive，详见 `docs/UI_AND_MOTION_SPEC.md`）**：
+10. **UI 与动效规范红线（Pixel Android 17 M3 Expressive，详见 `docs/UI_AND_MOTION_SPEC.md`）**：
    - 100% Jetpack Compose + Material 3 Expressive（`MaterialExpressiveTheme` + `MotionScheme.expressive()`）；统一采用 `surfaceContainer` 画布 + `surfaceContainerLowest` 分组圆角卡片层级与 `ModLabTonalIconBadge` 语义圆形底托。
    - `feature/*` 中禁止硬编码 `Color(...)`、`sp`、`dp` 魔法值，必须使用 `core:designsystem` 提供的 Token 与组件。
    - **动效红线（`ModLabMotion`）**：统一使用 `core/designsystem/motion/ModLabMotion.kt`（基于 `MaterialTheme.motionScheme` 的 Spatial / Effects 分层，并支持系统「移除动画」`LocalModLabReducedMotion` 自动降级），**严禁硬编码 `tween(300)` 等魔法毫秒数**。
    - **组件与文案红线**：主 Tab 统一使用 `ModLabCollapsingTopAppBar`（`MediumTopAppBar`）、`ExtendedFloatingActionButton`、`PullToRefreshBox`（模块页）与 `PrimaryTabRow + HorizontalPager`（诊断页）；布尔开关统一 `ModLabExpressiveSwitch`、单选分段统一 `ModLabSingleChoiceSegmentedRow`；复杂配置走渐进披露 `ModalBottomSheet`，严禁 `onClick = {}` 假水波纹，高危操作必弹确认框；用户可见文案严格遵循全 App 统一通俗术语表并配 `?` 说明弹窗（`ModLabOptionInfoDialog`）。
-7. **代码规模红线**（详见 `docs/CODING_STANDARDS.md`，由 Detekt 强制拦截）：
+11. **代码规模红线**（详见 `docs/CODING_STANDARDS.md`，由 Detekt 与 Gradle `checkCppFileLineLimits` 强制拦截）：
    - Kotlin 单文件推荐 ≤ 300 行，**硬上限 450 行**；
    - 单函数 ≤ 50 行；圈复杂度 ≤ 12；参数 ≤ 6；
    - 单个 `@Composable` ≤ 80 行；C/C++ 单文件 ≤ 400 行。
-8. **错误处理红线**（详见 `docs/ERROR_HANDLING.md`）：跨模块公开 API 必须返回 `AppResult<T>` 或 `Flow<AppResult<T>>`，禁止跨层裸抛 `RuntimeException` 或空 `catch {}` 吞异常。
+12. **错误处理红线**（详见 `docs/ERROR_HANDLING.md`）：跨模块公开 API 必须返回 `AppResult<T>` 或 `Flow<AppResult<T>>`，禁止跨层裸抛 `RuntimeException` 或空 `catch {}` 吞异常。
 
 ---
 
@@ -41,20 +55,20 @@
 
 | 模块路径 | 职责边界 | 允许依赖 |
 | :--- | :--- | :--- |
-| `build-logic/` | Gradle Convention Plugins、质量门禁、`StubManifestGeneratorPlugin`（每槽独立 `taskAffinity` + 日夜自适应 `Theme.ModLab.StubLaunch`） | 仅 Gradle / AGP 9 插件 API |
-| `app/` | 壳工程、`Application`、Hilt 根 DI 装配、Type-Safe `NavHost`、SplashScreen、M3 Expressive 启动过渡页 (`GuestLaunchSplashActivity`)、桌面快捷方式直达 (`SandboxShortcutLaunchActivity`)、`releaseVerify` R8 验测构建 | `feature:*`, `core:*`, `engine:api`, `engine:sandbox` |
-| `core/model/` | 纯领域模型（`VirtualApp` 含 `iconPath`, `IconBadgePolicy`, `SharedPublicDirectory`, `SandboxBackupSummary`, `StealthPolicy`, `PackageSignatureSnapshot`, `XposedModule`, `ModuleScope`, `XposedLogEntry`） | 无（纯 JVM Kotlin） |
+| `build-logic/` | Gradle Convention Plugins、质量门禁、`StubManifestGeneratorPlugin`（每槽独立 `taskAffinity` + 4 个真内核 `StubIsolatedService$I0..I3` 隔离槽位 + 日夜自适应 `Theme.ModLab.StubLaunch`） | 仅 Gradle / AGP 9 插件 API |
+| `app/` | 壳工程、`Application`（含 `:iso*` 最小 Hidden API 豁免与模块包变更监听）、Hilt 根 DI 装配、Type-Safe `NavHost`、SplashScreen、M3 Expressive 启动过渡页 (`GuestLaunchSplashActivity`)、桌面快捷方式直达 (`SandboxShortcutLaunchActivity`)、`releaseVerify` R8 验测构建 | `feature:*`, `core:*`, `engine:api`, `engine:sandbox` |
+| `core/model/` | 纯领域模型（`VirtualApp` 含 `iconPath`, `IconBadgePolicy`, `SharedPublicDirectory`, `SandboxBackupSummary`, `StealthPolicy`, `PackageSignatureSnapshot`, `XposedModule` 含 `hostingMode`/`advertiseSystemCapCompat`, `ModuleScope`, `XposedLogEntry`） | 无（纯 JVM Kotlin） |
 | `core/error/` | `ModLabError` 密封错误树与 `AppResult<T>` | 无（纯 JVM Kotlin） |
 | `core/common/` | 协程 `DispatcherProvider`、`HiddenApi` 轻量封装、日志抽象、共享 `SandboxIconBadgeRenderer` 与 `SandboxIconMemoryCache` | `core:model`, `core:error` |
-| `core/data/` | DataStore 偏好设置（含 `sharedPublicDirectories`、`stealthPolicy`、`iconBadgePolicy`）+ Room v2（`MIGRATION_1_2` 非破坏性迁移，严禁破坏性清空） | `core:model`, `core:error`, `core:common` |
-| `core/designsystem/` | M3 Expressive Theme、`ModLabIcons`（移除 `material-icons-extended`，改用 `material-icons-core` + 56 个轻量 Vector Drawables）、`ModLabSearchBar`、Adaptive 导航壳、Segmented 列表项、ErrorBanner、TopAppBar | `core:error`, Compose Material 3 (`1.5.0+`) |
+| `core/data/` | DataStore 偏好设置（含 `sharedPublicDirectories`、`stealthPolicy`、`iconBadgePolicy`、`acceptedTermsVersion`/`onboardingCompleted`）+ Room v6（`MIGRATION_1_2`..`MIGRATION_5_6` 非破坏性迁移，严禁破坏性清空） | `core:model`, `core:error`, `core:common` |
+| `core/designsystem/` | M3 Expressive Theme、`ModLabMotion`、`ModLabIcons`、`ModLabCollapsingTopAppBar`、`ModLabExpressiveSwitch`、`ModLabSingleChoiceSegmentedRow`、`ModLabTonalIconBadge`、`ModLabOptionInfoDialog`、`ModLabSearchBar`、Adaptive 导航壳、Segmented 列表项、ErrorBanner | `core:error`, Compose Material 3 (`1.5.0+`) |
 | `core/testing/` | 测试调度器、Fake `engine:api` 实现、共享测试夹具 | `core:model`, `core:error`, `core:common`, `engine:api` |
 | `engine/api/` | 引擎对外稳定契约接口（`SandboxAppController` 含 `launchAppWithProgress`、`XposedModuleController`、`EngineDiagnosticsProvider` 含 `xposedLogs`） | `core:model`, `core:error` |
-| `engine/binder/` | 抗版本变更 Binder Proxy 框架、23 个核心系统服务代理（含跨槽 `ContentProvider` 代理与冷启动 25ms 退避重试）、`ServiceManagerFallbackHook` + `GenericPackageRewriteProxy` | `core:common`, `core:error` |
-| `engine/native-io/` | C++20 + `PltHookBackend`（33 POSIX 符号含 `close`、默认静态 `LSPLT` 零 `libbytehook.so` / `-Pmodlab.pltBackend=BYTEHOOK` 回退、`proc_virtualizer` 双保险虚拟 `memfd`，16KB 页对齐） | `core:error` |
-| `engine/stealth/` | 纯 Kotlin/Android 可插拔隐蔽扩展（零 `.so`）：原包签名提取/缓存、`SigningInfo` 构建、`/proc` 过滤规则、虚拟 `/data/app` 代码路径与可疑包过滤 | `core:model`, `core:error`, `core:common` |
-| `engine/xposed/` | C++20 + LSPlant (`6.4-afa9007`) + ShadowHook + `.gnu_debugdata` 解析 + `libxposed API 102` 运行时（按需懒加载 + `ModuleAwareXposedLogSink` 日志回流）与双来源加载器 | `core:model`, `core:error`, `core:common` |
-| `engine/sandbox/` | 16 槽多进程池 `(pkg, proc, userId)`（单实例上限 4 槽）、两段式 `METHOD_PREWARM_GUEST` 预热与死槽自动重试、无损跨槽 `StubContentProvider`、离线真图标水合、`TaskDescription` 异步注入、`SandboxTaskWatcherService` + `SlotDeathMonitor` 划卡即终止、`GuestXposedLogForwarder` + `XposedLogRingBuffer` 与 6 步启动管线 | `engine:api`, `engine:binder`, `engine:native-io`, `engine:xposed`, `engine:stealth`, `core:common` |
+| `engine/binder/` | `RegisterNatives(BinderProxy.transactNative)` + `IXxx$Stub` 本地回环引擎（只读磁盘 DEX + `PathClassLoader`）、23 个核心系统服务代理、`GenericPackageRewriteProxy`、`ActivityThreadHandlerProxy` 链式共存与 `StubService$P*` 消息隔离 | `core:common`, `core:error` |
+| `engine/native-io/` | C++20 + `PltHookBackend`（默认静态 `LSPLT` 零宿主 `libbytehook.so` / `-Pmodlab.pltBackend=BYTEHOOK` 回退）、`seccomp`/`SIGSYS` 低栈帧过滤、共享无锁 `(fd, kind, tid)` `proc_vfd_table`、零页洞 `/proc` 虚拟化、Native 崩溃信号落盘、隔离打包的 16KB 空壳 `assets/modlab_guest_shadowhook_shim.arm64.so` | `core:error` |
+| `engine/stealth/` | 纯 Kotlin/Android 可插拔隐蔽扩展（零 `.so`）：原包签名提取/缓存、`SigningInfo` 构建、`/proc` 过滤规则、`StealthVirtualCodePath.resolveVisiblePaths` 单一真源可见代码路径与可疑包过滤 | `core:model`, `core:error`, `core:common` |
+| `engine/xposed/` | C++20 + LSPlant (`6.4-afa9007`) + ShadowHook + `.gnu_debugdata` 解析 + `libxposed API 102` 运行时（按需懒加载 + `XposedInternalBypass` + `ModuleAwareXposedLogSink` 日志回流）与双来源加载器 | `core:model`, `core:error`, `core:common` |
+| `engine/sandbox/` | 16 槽多进程池 + 4 个真内核 `StubIsolatedService` 隔离槽位、`GuestHookLibShimDeployer` 按需空壳 Shim 部署、`HostModulePathReconciler` 路径实时对账、`GuestAbnormalExitRecorder` 精准死因归档、两段式预热与死槽重试、无损跨槽 `StubContentProvider`、离线真图标水合、`SandboxTaskWatcherService` + `SlotDeathMonitor` 与 6 步启动管线 | `engine:api`, `engine:binder`, `engine:native-io`, `engine:xposed`, `engine:stealth`, `core:common` |
 | `feature/apps/` | 沙盒应用与分身列表（离线真图标 + 角标、实时搜索、`ModLabSearchBar`）、宿主应用克隆选择器、SAF APK 导入、添加到桌面快捷方式、SAF 数据备份/恢复 | `core:designsystem`, `core:data`, `core:model`, `core:error`, `engine:api` |
 | `feature/modules/` | Xposed 模块列表（真实应用图标 + Shape-morphing 容器 + 实时搜索）、一键直达模块日志、按 `(packageName, userId)` 粒度可搜索作用域绑定（展示沙盒应用真图标） | 同上 |
 | `feature/diagnostics/` | 引擎健康状态（含 `LSPLT` 后端与 Xposed 懒加载正常态）、顶部双分段「模块日志」实时调试视图（过滤/搜索/展开堆栈/复制/清空）、诊断包导出 | `core:designsystem`, `core:model`, `core:error`, `engine:api` |
@@ -73,7 +87,7 @@
 # 1. 自动格式化全部 Kotlin / Gradle 文件
 ./gradlew spotlessApply
 
-# 2. 一键运行全部静态门禁与 JVM 单元测试（Spotless + Detekt 2 + Android Lint + JUnit 5）
+# 2. 一键运行全部静态门禁与 JVM 单元测试（Spotless + Detekt 2 + Android Lint + C++ ≤400 行检查 + JUnit 5）
 ./gradlew verifyAll
 
 # 3. 仅运行某模块单元测试（示例）
@@ -109,7 +123,7 @@ clang-format --dry-run --Werror -style=file:config/clang-format/.clang-format en
 ### SOP-C：新增 Native IO 规则与 `PltHookBackend` 边界约束
 1. **严格隔离后端**：所有 POSIX IO 拦截回调、`/proc` 虚拟化与路径重定向 Trie 代码**只能 `#include "plt_hook_backend.h"`**，通过 `GetPltHookBackend()`、`PltCallScope` 与 `CallOriginal()` 交互，**严禁直接引入 `<bytehook.h>` 或 ByteHook 宏**。
 2. 路径映射规则采用不可变快照 + 原子共享指针（线程安全、零 `malloc` 泄漏），并在对应测试中覆盖最长前缀匹配与防递归重定向；虚拟 `/proc` fd 必须通过 `close` 钩子清理并经 `readlink` 前缀校验防整数 fd 复用误伤。
-3. 保持 `CMakeLists.txt` 的 `MODLAB_PLT_BACKEND`（默认 `LSPLT` / 回退 `BYTEHOOK`）编译期开关、`-fvisibility=hidden` 与 `-Wl,-z,max-page-size=16384`，编译后使用 `scripts/verify_16kb_and_smoke.ps1` 验证 `LOAD` 段 `Align` 为 `0x4000` 且默认构建不含 `libbytehook.so`。注意 `elf_got_patcher.cpp`（395 行）与 `dlopen_plt_monitor.cpp`（397 行）已贴近 400 行上限，后续扩展前须先按职责拆分。
+3. 保持 `CMakeLists.txt` 的 `MODLAB_PLT_BACKEND`（默认 `LSPLT` / 回退 `BYTEHOOK`）编译期开关、`-fvisibility=hidden` 与 `-Wl,-z,max-page-size=16384`，编译后使用 `scripts/verify_16kb_and_smoke.ps1` 验证全部宿主 `.so` 与 `assets/modlab_guest_shadowhook_shim.arm64.so` 的 `LOAD` 段 `Align` 为 `0x4000`，且宿主 `lib/` 中不含 `libbytehook.so` 或 `libmodlab_guest_shadowhook_shim.so`。
 
 ### SOP-D：网络下载与 Git 拉取/推送代理规范
 1. 在执行外部文件下载（`curl` / `Invoke-WebRequest` / Gradle 依赖同步）或 `git fetch` / `git pull` / `git push` 时，**优先读取并使用当前系统代理**（Windows 下可通过 `HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 的 `ProxyEnable` / `ProxyServer` 或环境变量 `HTTP_PROXY` / `HTTPS_PROXY` 获取）。

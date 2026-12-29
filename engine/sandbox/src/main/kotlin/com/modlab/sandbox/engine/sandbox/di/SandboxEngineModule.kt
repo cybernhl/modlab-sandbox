@@ -30,6 +30,7 @@ import com.modlab.sandbox.engine.sandbox.pkg.AndroidApkPackageParser
 import com.modlab.sandbox.engine.sandbox.pkg.AndroidHostPackageSource
 import com.modlab.sandbox.engine.sandbox.pkg.ApkPackageParser
 import com.modlab.sandbox.engine.sandbox.pkg.AppIconExtractor
+import com.modlab.sandbox.engine.sandbox.pkg.GuestHookLibShimDeployer
 import com.modlab.sandbox.engine.sandbox.pkg.HostInstalledAppScanner
 import com.modlab.sandbox.engine.sandbox.pkg.NativeLibExtractor
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualComponentResolver
@@ -67,7 +68,13 @@ object SandboxEngineModule {
 
     @Provides
     @Singleton
-    fun provideNativeLibExtractor(): NativeLibExtractor = NativeLibExtractor()
+    fun provideGuestHookLibShimDeployer(@ApplicationContext context: Context): GuestHookLibShimDeployer =
+        GuestHookLibShimDeployer.fromAssets(context.assets)
+
+    @Provides
+    @Singleton
+    fun provideNativeLibExtractor(shimDeployer: GuestHookLibShimDeployer): NativeLibExtractor =
+        NativeLibExtractor(shimDeployer)
 
     @Provides
     @Singleton
@@ -243,6 +250,7 @@ object SandboxEngineModule {
         xposedRuntimeEngine: XposedRuntimeEngine,
         xposedLogForwarder: GuestXposedLogForwarder,
         nativeLibExtractor: NativeLibExtractor,
+        shimDeployer: GuestHookLibShimDeployer,
         diagnosticsProvider: ModLabEngineDiagnosticsProvider,
         controlChannel: GuestControlChannel,
         reflector: HiddenApiReflector,
@@ -262,7 +270,7 @@ object SandboxEngineModule {
         )
         return GuestProcessBootstrapper(
             hiddenApiStep = DefaultHiddenApiExemptionStep(),
-            nativeIoStep = DefaultNativeIoBootstrapStep(nativeIoClient),
+            nativeIoStep = DefaultNativeIoBootstrapStep(nativeIoClient, shimDeployer = shimDeployer),
             binderStep = binderStep,
             environmentBuilder = environmentBuilder,
             xposedStep = xposedStep,

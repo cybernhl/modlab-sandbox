@@ -20,6 +20,7 @@ import com.modlab.sandbox.engine.binder.ServiceManagerHook
 class PermissionManagerProxy(
     binderContext: BinderContext,
     serviceManagerHook: ServiceManagerHook = ServiceManagerHook.Default,
+    private val legacyStorageBridge: LegacyStoragePermissionBridge? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -35,8 +36,11 @@ class PermissionManagerProxy(
             "getPermissionFlags",
             interceptor = MethodInterceptor { interceptPermissionCheck(it) },
         )
+        registerInterceptor("shouldShowRequestPermissionRationale") { inv ->
+            legacyStorageBridge?.rewriteRationalePermissionArg(inv)
+            RewriteArgsInterceptor(RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY).intercept(inv)
+        }
         registerInterceptors(
-            "shouldShowRequestPermissionRationale",
             "startOneTimePermissionSession",
             "stopOneTimePermissionSession",
             "isPermissionRevokedByPolicy",
@@ -46,22 +50,23 @@ class PermissionManagerProxy(
         )
     }
 
-    private fun interceptPermissionCheck(invocation: InvocationContext): Any? {
-        invocation.rewriteArgs(RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY)
-        return try {
-            invocation.proceed()
-        } catch (ex: SecurityException) {
-            recordInvocationError(
-                methodName = invocation.method.name,
-                code = BinderErrorCodes.SECURITY_DEGRADED,
-                message = "PermissionManager rejected guest identity; returning DENIED fallback",
-                cause = ex,
-            )
-            if (invocation.method.returnType == Int::class.javaPrimitiveType) {
-                PackageManager.PERMISSION_DENIED
-            } else {
-                invocation.defaultReturnValue()
+    private fun interceptPermissionCheck(invocation: InvocationContext): Any? = try {
+        legacyStorageBridge?.interceptCheckPermission(invocation, RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY)
+            ?: run {
+                invocation.rewriteArgs(RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY)
+                invocation.proceed()
             }
+    } catch (ex: SecurityException) {
+        recordInvocationError(
+            methodName = invocation.method.name,
+            code = BinderErrorCodes.SECURITY_DEGRADED,
+            message = "PermissionManager rejected guest identity; returning DENIED fallback",
+            cause = ex,
+        )
+        if (invocation.method.returnType == Int::class.javaPrimitiveType) {
+            PackageManager.PERMISSION_DENIED
+        } else {
+            invocation.defaultReturnValue()
         }
     }
 

@@ -102,7 +102,13 @@ class AndroidGuestProcessLauncher(private val context: Context) : GuestProcessLa
             putInt(GuestPrewarmContract.KEY_USER_ID, userId)
         }
         return try {
-            val response = context.contentResolver.call(uri, GuestPrewarmContract.METHOD_PREWARM_GUEST, null, extras)
+            val client = context.contentResolver.acquireUnstableContentProviderClient(uri)
+                ?: return deadSlotOutcome(
+                    slotIndex = slotIndex,
+                    packageName = packageName,
+                    cause = IllegalStateException("Unstable provider client unavailable for :p$slotIndex"),
+                )
+            val response = client.use { it.call(GuestPrewarmContract.METHOD_PREWARM_GUEST, null, extras) }
             decodePrewarmResponse(slotIndex, packageName, response)
         } catch (ex: DeadObjectException) {
             deadSlotOutcome(slotIndex, packageName, ex)

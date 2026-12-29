@@ -1,6 +1,7 @@
 #include "elf_got_patcher.h"
 
 #include "elf_android_rela.h"
+#include "elf_got_reloc_util.h"
 #include "proc_maps_protector.h"
 
 #include <android/log.h>
@@ -8,7 +9,6 @@
 #include <cstring>
 #include <elf.h>
 #include <link.h>
-#include <string_view>
 #include <sys/mman.h>
 
 namespace modlab::nativeio {
@@ -16,27 +16,12 @@ namespace modlab::nativeio {
 namespace {
 
 constexpr const char* kLogTag = "ModLabElfGot";
-constexpr Elf64_Word kRelocAarch64Abs64 = 257;
-constexpr Elf64_Word kRelocAarch64GlobDat = 1025;
-constexpr Elf64_Word kRelocAarch64JumpSlot = 1026;
-constexpr Elf64_Sxword kDtAndroidRela = 0x60000011;
-constexpr Elf64_Sxword kDtAndroidRelaSz = 0x60000012;
-
-struct DynamicRelocInfo {
-    const char* strtab = nullptr;
-    const Elf64_Sym* symtab = nullptr;
-    const Elf64_Rela* jmprel = nullptr;
-    std::size_t jmprel_count = 0;
-    const Elf64_Rela* rela = nullptr;
-    std::size_t rela_count = 0;
-    const std::uint8_t* android_rela = nullptr;
-    std::size_t android_relasz = 0;
-};
 
 struct RecordedPatch {
     void** slot;
     void* original_value;
     void* replacement;
+    void* written_value;
 };
 
 struct IterateContext {
@@ -49,120 +34,6 @@ struct IterateContext {
     LibraryFilterFn library_filter;
     GotPatchStats stats;
 };
-
-bool MatchesLibraryName(std::string_view path, std::string_view soname) noexcept {
-    if (path.size() < soname.size()) {
-        return false;
-    }
-    if (path.compare(path.size() - soname.size(), soname.size(), soname) != 0) {
-        return false;
-    }
-    return path.size() == soname.size() || path[path.size() - soname.size() - 1] == '/';
-}
-
-bool ShouldSkipLibrary(const char* path) noexcept {
-    if (path == nullptr || path[0] == '\0') {
-        return true;
-    }
-    const std::string_view view(path);
-    if (view.find("linker64") != std::string_view::npos || view.find("[vdso]") != std::string_view::npos) {
-        return true;
-    }
-    static constexpr std::string_view kSkippedLibs[] = {
-        "libmodlab_io.so",
-        "libmodlab_xposed.so",
-        "libbytehook.so",
-        "libshadowhook.so",
-        "libshadowhook_nothing.so",
-        "liblsplant.so",
-        "libxdl.so",
-        "libc.so",
-        "libdl.so",
-        "libm.so",
-    };
-    for (const auto& soname : kSkippedLibs) {
-        if (MatchesLibraryName(view, soname)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-std::uint64_t ComputeLibraryKey(const struct dl_phdr_info* info) noexcept {
-    const auto base = static_cast<std::uint64_t>(info->dlpi_addr);
-    const auto phdr = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(info->dlpi_phdr));
-    const auto phnum = static_cast<std::uint64_t>(info->dlpi_phnum);
-    return base ^ (phdr * 0x9e3779b97f4a7c15ULL) ^ (phnum << 48);
-}
-
-std::uintptr_t ResolveDynamicPtr(Elf64_Addr base, Elf64_Xword raw_ptr) noexcept {
-    if (raw_ptr == 0) {
-        return 0;
-    }
-    const auto addr = static_cast<std::uintptr_t>(raw_ptr);
-    return addr >= static_cast<std::uintptr_t>(base) ? addr : static_cast<std::uintptr_t>(base) + addr;
-}
-
-bool ExtractDynamicRelocInfo(const struct dl_phdr_info* info, DynamicRelocInfo& out) noexcept {
-    const Elf64_Dyn* dyn = nullptr;
-    for (Elf64_Half i = 0; i < info->dlpi_phnum; ++i) {
-        if (info->dlpi_phdr[i].p_type == PT_DYNAMIC) {
-            dyn = reinterpret_cast<const Elf64_Dyn*>(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr);
-            break;
-        }
-    }
-    if (dyn == nullptr) {
-        return false;
-    }
-
-    std::size_t pltrelsz = 0;
-    std::size_t relasz = 0;
-    Elf64_Xword pltrel_type = DT_RELA;
-    for (; dyn->d_tag != DT_NULL; ++dyn) {
-        switch (dyn->d_tag) {
-            case DT_STRTAB:
-                out.strtab = reinterpret_cast<const char*>(ResolveDynamicPtr(info->dlpi_addr, dyn->d_un.d_ptr));
-                break;
-            case DT_SYMTAB:
-                out.symtab = reinterpret_cast<const Elf64_Sym*>(ResolveDynamicPtr(info->dlpi_addr, dyn->d_un.d_ptr));
-                break;
-            case DT_JMPREL:
-                out.jmprel = reinterpret_cast<const Elf64_Rela*>(ResolveDynamicPtr(info->dlpi_addr, dyn->d_un.d_ptr));
-                break;
-            case DT_PLTRELSZ:
-                pltrelsz = static_cast<std::size_t>(dyn->d_un.d_val);
-                break;
-            case DT_PLTREL:
-                pltrel_type = dyn->d_un.d_val;
-                break;
-            case DT_RELA:
-                out.rela = reinterpret_cast<const Elf64_Rela*>(ResolveDynamicPtr(info->dlpi_addr, dyn->d_un.d_ptr));
-                break;
-            case DT_RELASZ:
-                relasz = static_cast<std::size_t>(dyn->d_un.d_val);
-                break;
-            case kDtAndroidRela:
-                out.android_rela = reinterpret_cast<const std::uint8_t*>(ResolveDynamicPtr(info->dlpi_addr, dyn->d_un.d_ptr));
-                break;
-            case kDtAndroidRelaSz:
-                out.android_relasz = static_cast<std::size_t>(dyn->d_un.d_val);
-                break;
-            default:
-                break;
-        }
-    }
-
-    if (out.strtab == nullptr || out.symtab == nullptr) {
-        return false;
-    }
-    if (out.jmprel != nullptr && pltrel_type == DT_RELA) {
-        out.jmprel_count = pltrelsz / sizeof(Elf64_Rela);
-    }
-    if (out.rela != nullptr) {
-        out.rela_count = relasz / sizeof(Elf64_Rela);
-    }
-    return out.jmprel_count > 0 || out.rela_count > 0 || (out.android_rela != nullptr && out.android_relasz > 4U);
-}
 
 bool HasApplicableEntry(const char* library_path, const std::vector<GotHookEntry>& entries) noexcept {
     for (const auto& entry : entries) {
@@ -206,17 +77,11 @@ int PatchRelaTable(
     IterateContext& ctx) noexcept {
     int patched = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        const Elf64_Word type = ELF64_R_TYPE(table[i].r_info);
-        const bool is_hookable = type == kRelocAarch64JumpSlot ||
-            type == kRelocAarch64GlobDat ||
-            (type == kRelocAarch64Abs64 && table[i].r_addend == 0);
-        if (!is_hookable) {
+        std::int64_t addend = 0;
+        if (!IsHookableFunctionReloc(table[i], reloc_info.symtab, addend)) {
             continue;
         }
         const Elf64_Word sym_idx = ELF64_R_SYM(table[i].r_info);
-        if (sym_idx == 0) {
-            continue;
-        }
         const char* sym_name = reloc_info.strtab + reloc_info.symtab[sym_idx].st_name;
         const GotHookEntry* match = FindMatchingEntry(sym_name, library_path, *ctx.entries);
         if (match == nullptr) {
@@ -228,18 +93,23 @@ int PatchRelaTable(
         if (region == nullptr || (region->prot & PROT_READ) == 0) {
             continue;
         }
+        const auto addend_u = static_cast<std::uint64_t>(addend);
+        void* const target_val = reinterpret_cast<void*>(
+            static_cast<std::uintptr_t>(reinterpret_cast<std::uintptr_t>(match->replacement) + addend_u));
         void* current_val = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
-        if (current_val == match->replacement) {
+        if (current_val == target_val) {
             continue;
         }
         if (match->captured_original != nullptr && current_val != nullptr) {
+            void* const unshifted_original = reinterpret_cast<void*>(
+                static_cast<std::uintptr_t>(reinterpret_cast<std::uintptr_t>(current_val) - addend_u));
             void* expected = nullptr;
             match->captured_original->compare_exchange_strong(
-                expected, current_val, std::memory_order_acq_rel, std::memory_order_acquire);
+                expected, unshifted_original, std::memory_order_acq_rel, std::memory_order_acquire);
         }
-        if (WriteSlotWithExactProtRestore(slot, match->replacement, ctx.page_size, *ctx.regions)) {
+        if (WriteSlotWithExactProtRestore(slot, target_val, ctx.page_size, *ctx.regions)) {
             try {
-                ctx.newly_patched->push_back(RecordedPatch{slot, current_val, match->replacement});
+                ctx.newly_patched->push_back(RecordedPatch{slot, current_val, match->replacement, target_val});
             } catch (...) {
                 // Slot is already patched; ignore tracking OOM.
             }
@@ -339,7 +209,7 @@ GotPatchStats ElfGotPatcher::PatchInternalLocked(
     try {
         patched_slots_.reserve(patched_slots_.size() + newly_patched.size());
         for (const auto& item : newly_patched) {
-            patched_slots_.push_back(PatchedSlot{item.slot, item.original_value, item.replacement});
+            patched_slots_.push_back(PatchedSlot{item.slot, item.original_value, item.replacement, item.written_value});
         }
     } catch (...) {
         // Ignore tracking reservation OOM.
@@ -385,7 +255,7 @@ int ElfGotPatcher::RestoreMatchingLocked(void* replacement_filter) noexcept {
         const MemoryRegion* region = FindMemoryRegion(regions, addr, sizeof(void*));
         if (region == nullptr || (region->prot & PROT_READ) == 0) continue;
         void* current = __atomic_load_n(item.slot, __ATOMIC_ACQUIRE);
-        if (current == item.replacement && item.original_value != nullptr &&
+        if (current == item.written_value && item.original_value != nullptr &&
             WriteSlotWithExactProtRestore(item.slot, item.original_value, page_size, regions)) {
             ++restored;
         }

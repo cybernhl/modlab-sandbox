@@ -40,6 +40,7 @@ class ActivityThreadHandlerProxyTest {
         private val handlerResult: AppResult<Handler>,
         var installedCallback: Handler.Callback? = null,
         private val executeWhat: Int = 159,
+        private val hostStubServicePredicate: (Message, String) -> Boolean = { _, _ -> false },
     ) : ActivityThreadHandlerAdapter {
         val requeuedMessages = mutableListOf<Message>()
         var setCallbackCount = 0
@@ -76,6 +77,9 @@ class ActivityThreadHandlerProxyTest {
             requeuedMessages += message
             return true
         }
+
+        override fun isHostStubServiceMessage(message: Message, hostPackageName: String): Boolean =
+            hostStubServicePredicate(message, hostPackageName)
     }
 
     @Test
@@ -252,6 +256,82 @@ class ActivityThreadHandlerProxyTest {
         assertTrue(handled)
         assertSame(targetIntent, launchItem.intent)
         assertEquals(1, guestCallbackInvoked)
+    }
+
+    @Test
+    fun `host StubService messages bypass guest hijacker mCallback and execute directly on ActivityThread H`() {
+        val handler = mockk<Handler>()
+        val adapter = FakeHandlerAdapter(
+            handlerResult = AppResult.Success(handler),
+            hostStubServicePredicate = { msg, hostPkg ->
+                hostPkg == "com.modlab.sandbox" && msg.what in setOf(114, 115, 116, 121, 122)
+            },
+        )
+        val proxy = ActivityThreadHandlerProxy(binderContext = context, handlerAdapter = adapter)
+        assertInstanceOf(BinderHookResult.Installed::class.java, proxy.install())
+
+        val hijackedWhats = mutableListOf<Int>()
+        adapter.installedCallback = Handler.Callback { msg ->
+            hijackedWhats += msg.what
+            true
+        }
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        for (stubWhat in listOf(114, 115, 116, 121, 122)) {
+            assertFalse(proxy.handleMessage(mockMessage(what = stubWhat, obj = Any())))
+        }
+        assertTrue(hijackedWhats.isEmpty())
+
+        assertTrue(proxy.handleMessage(mockMessage(what = 131, obj = Any())))
+        assertEquals(listOf(131), hijackedWhats)
+    }
+
+    @Test
+    fun `ensureFrontmostCallback preserves multiple displaced guest SDK callbacks in order`() {
+        val handler = mockk<Handler>()
+        val adapter = FakeHandlerAdapter(handlerResult = AppResult.Success(handler))
+        val proxy = ActivityThreadHandlerProxy(binderContext = context, handlerAdapter = adapter)
+        assertInstanceOf(BinderHookResult.Installed::class.java, proxy.install())
+
+        val invocationOrder = mutableListOf<String>()
+        val firstSdk = Handler.Callback { msg ->
+            invocationOrder += "sdk1:${msg.what}"
+            proxy.handleMessage(msg)
+            false
+        }
+        adapter.installedCallback = firstSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        val secondSdk = Handler.Callback { msg ->
+            invocationOrder += "sdk2:${msg.what}"
+            proxy.handleMessage(msg)
+            false
+        }
+        adapter.installedCallback = secondSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        // Re-seating an already-tracked callback must not duplicate it in the dispatch chain.
+        adapter.installedCallback = firstSdk
+        assertTrue(proxy.ensureFrontmostCallback())
+
+        assertFalse(proxy.handleMessage(mockMessage(what = 131, obj = Any())))
+        assertEquals(listOf("sdk2:131", "sdk1:131"), invocationOrder)
+    }
+
+    @Test
+    fun `ActivityThreadServiceMessageGuard matches host StubService classes only`() {
+        assertTrue(
+            ActivityThreadServiceMessageGuard.isHostStubServiceClassName(
+                "com.modlab.sandbox",
+                "com.modlab.sandbox.engine.sandbox.stub.StubService\$P0",
+            ),
+        )
+        assertFalse(
+            ActivityThreadServiceMessageGuard.isHostStubServiceClassName(
+                "com.modlab.sandbox",
+                "com.example.guest.BackgroundSyncService",
+            ),
+        )
     }
 
     private fun mockMessage(what: Int, obj: Any?): Message {

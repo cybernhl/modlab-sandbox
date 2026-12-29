@@ -129,7 +129,7 @@ class DefaultBinderProxyBootstrapStep(
             newIntentUnwrapper = NewIntentUnwrapper(::unwrapNewIntentWithGuestLoader),
             sharedActivityThreadHandlerProxy = handlerHolder.current(),
             activityStartIntentDelegate = createGuardedStartActivityDelegate(router),
-            activityServiceIntentDelegate = router.createServiceIntentDelegate(),
+            activityServiceIntentDelegate = createGuardedServiceIntentDelegate(router),
             virtualPackageDelegate = virtualDelegate,
             jobInfoDelegate = GuestJobInfoRewriter(
                 hostPackageName = request.hostPackageName,
@@ -142,6 +142,13 @@ class DefaultBinderProxyBootstrapStep(
             taskDescriptionProtector = GuestTaskDescriptionPatcher.createProtector(),
             notificationIconConverter = GuestNotificationIconConverter.create(),
             packageInstallerDelegate = packageInstallerDelegate,
+            visualUserSelectedGrantedProvider = {
+                runCatching {
+                    guestContextProvider()?.checkSelfPermission(
+                        android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                    ) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+            },
         )
     }
 
@@ -228,6 +235,7 @@ class DefaultBinderProxyBootstrapStep(
         userId = request.packageRecord.userId,
         hostUid = request.hostUid,
         slotIndex = request.slotIndex,
+        guestTargetSdkVersion = request.packageRecord.targetSdkVersion,
         authorityMappings = intentRewriter.currentAuthorityMappings(),
         onDiagnostic = { err ->
             logger.w(
@@ -293,6 +301,20 @@ class DefaultBinderProxyBootstrapStep(
                 resolvedType: String?,
             ): android.content.Intent? =
                 guardRewrite(methodName, inner.rewriteStartIntent(methodName, intent, hasResultTo, resolvedType))
+        }
+    }
+
+    internal fun createGuardedServiceIntentDelegate(
+        router: GuestSlotProcessRouter,
+    ): com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate {
+        val inner = router.createServiceIntentDelegate()
+        return com.modlab.sandbox.engine.binder.proxies.ActivityServiceIntentDelegate { methodName, intent ->
+            val rewritten = inner.rewriteIntent(methodName, intent)
+            if (methodName in SERVICE_LIFECYCLE_GUARD_METHODS) {
+                guardRewrite(methodName, rewritten)
+            } else {
+                rewritten
+            }
         }
     }
 
@@ -380,5 +402,14 @@ class DefaultBinderProxyBootstrapStep(
     companion object {
         private const val TAG = "BinderBootstrap"
         const val CODE_NO_PROXIES_INSTALLED = "ENG_BINDER_NONE_INSTALLED"
+        private val SERVICE_LIFECYCLE_GUARD_METHODS = setOf(
+            "startService",
+            "bindService",
+            "bindServiceInstance",
+            "bindIsolatedService",
+            "stopService",
+            "unbindService",
+            "getIntentSender:service",
+        )
     }
 }

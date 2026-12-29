@@ -86,6 +86,7 @@ private fun VirtualComponentRecord.toDto(): VirtualComponentDto = VirtualCompone
     multiprocess = multiprocess,
     isTranslucent = isTranslucent,
     enabled = enabled,
+    targetActivity = targetActivity,
     metaData = metaData.map { it.toDto() },
 )
 
@@ -120,6 +121,7 @@ private fun VirtualComponentDto.toDomain(): VirtualComponentRecord = VirtualComp
     multiprocess = multiprocess,
     isTranslucent = isTranslucent,
     enabled = enabled,
+    targetActivity = targetActivity,
     metaData = metaData.map { it.toDomain() },
 )
 

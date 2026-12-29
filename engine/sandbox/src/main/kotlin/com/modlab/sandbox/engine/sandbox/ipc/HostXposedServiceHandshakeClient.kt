@@ -38,12 +38,8 @@ class HostXposedServiceHandshakeClient(
         serviceBinderProvider = serviceBinderProvider,
         providerCaller = { authority, binder ->
             val extras = Bundle().apply { putBinder(XposedServiceHandshakeInjector.KEY_BINDER, binder) }
-            context.contentResolver.call(
-                Uri.parse("content://$authority"),
-                IXposedService.SEND_BINDER,
-                null,
-                extras,
-            ) != null
+            context.contentResolver.acquireUnstableContentProviderClient(Uri.parse("content://$authority"))
+                ?.use { client -> client.call(IXposedService.SEND_BINDER, null, extras) } != null
         },
         logger = logger,
     )

@@ -48,6 +48,7 @@ class PackageManagerProxy(
     serviceManagerHook: ServiceManagerHook = ServiceManagerHook.Default,
     private val virtualPackageDelegate: VirtualPackageDelegate? = null,
     private val packageInstallerProxy: PackageInstallerProxy? = null,
+    private val legacyStorageBridge: LegacyStoragePermissionBridge? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -100,11 +101,13 @@ class PackageManagerProxy(
             "getComponentEnabledSetting",
             interceptor = MethodInterceptor { interceptComponentEnabledSetting(it) },
         )
+        registerInterceptor("queryContentProviders", RewriteArgsInterceptor())
         registerInterceptors(
-            "queryContentProviders",
             "checkPermission",
             "checkUidPermission",
-            interceptor = RewriteArgsInterceptor(),
+            interceptor = MethodInterceptor { inv ->
+                legacyStorageBridge?.interceptCheckPermissionOrProceed(inv) ?: RewriteArgsInterceptor().intercept(inv)
+            },
         )
         registerInterceptor("canRequestPackageInstalls") { interceptCanRequestPackageInstalls(it) }
         registerInterceptor("getPackageInstaller") { interceptGetPackageInstaller(it) }
@@ -253,14 +256,38 @@ class PackageManagerProxy(
     private fun interceptIntentQuery(invocation: InvocationContext): Any? {
         val delegate = virtualPackageDelegate
         val intent = invocation.firstArgOfType(Intent::class.java)
+        val isListQuery = invocation.method.name in FILTERED_INTENT_QUERY_METHODS
         if (delegate != null && intent != null) {
             val virtualResult = delegate.resolveIntentQuery(invocation.method.name, intent, invocation.args)
             if (virtualResult != null) return virtualResult
+            val explicitPkg = intent.component?.packageName ?: intent.`package`
+            if (shouldShortCircuitUnmatchedIntentQuery(delegate, explicitPkg)) {
+                return if (isListQuery) ParceledListSliceFilter.wrapAsParceledListSlice(emptyList<Any>()) else null
+            }
         }
         invocation.rewriteArgs()
         val result = invocation.proceed()
-        return if (invocation.method.name in FILTERED_INTENT_QUERY_METHODS) {
-            applyInstalledResultFilter(invocation.method.name, result)
+        return when {
+            isListQuery -> applyInstalledResultFilter(invocation.method.name, result)
+            else -> filterSingleResolveInfo(result)
+        }
+    }
+
+    private fun shouldShortCircuitUnmatchedIntentQuery(
+        delegate: VirtualPackageDelegate,
+        explicitPackage: String?,
+    ): Boolean {
+        if (explicitPackage.isNullOrBlank()) return false
+        return delegate.isHiddenPackage(explicitPackage) ||
+            explicitPackage == binderContext.guestPackageName ||
+            delegate.resolvePackageUid(explicitPackage) != null
+    }
+
+    private fun filterSingleResolveInfo(result: Any?): Any? {
+        val delegate = virtualPackageDelegate ?: return result
+        val resolvedPkg = ParceledListSliceFilter.extractPackageName(result) ?: return result
+        return if (delegate.isHiddenPackage(resolvedPkg) || resolvedPkg == binderContext.hostPackageName) {
+            null
         } else {
             result
         }

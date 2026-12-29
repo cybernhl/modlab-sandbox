@@ -171,31 +171,18 @@ class SandboxVirtualPackageDelegate(
         }
     }
 
-    override fun resolveIntentQuery(methodName: String, intent: Intent, args: Array<Any?>): Any? {
-        val kind = intentMethodToKind(methodName) ?: return null
-        val component = intent.component
-        val query = VirtualIntentQuery(
-            action = intent.action,
-            categories = intent.categories?.toSet().orEmpty(),
-            packageName = component?.packageName ?: intent.`package`,
-            className = component?.className,
-            scheme = intent.scheme,
-            mimeType = intent.type,
+    override fun resolveIntentQuery(methodName: String, intent: Intent, args: Array<Any?>): Any? =
+        VirtualIntentQueryHelper.resolve(
+            methodName = methodName,
+            intent = intent,
+            includeMetaData = hasMetaDataFlag(args),
+            userId = userId,
+            activeGuestPackageName = activeGuestPackageName,
+            resolver = resolver,
+            packageLookup = ::resolveVirtualPackageRecord,
+            appInfoFactory = ::toApplicationInfo,
+            resolveInfoFactory = ::toResolveInfo,
         )
-        val first = resolver.resolveByQuery(query, kind, userId).firstOrNull()
-        val pkg = first?.let { packageStore.get(it.packageName, userId) }
-        val isSingleResolve = methodName == "resolveIntent" || methodName == "resolveService"
-        return if (isSingleResolve && first != null && pkg != null) {
-            val includeMetaData = hasMetaDataFlag(args)
-            toResolveInfo(
-                first,
-                toApplicationInfo(pkg, includeMetaData = includeMetaData),
-                includeMetaData = includeMetaData,
-            )
-        } else {
-            null
-        }
-    }
 
     fun toApplicationInfo(record: VirtualPackageRecord, includeMetaData: Boolean = false): ApplicationInfo =
         ApplicationInfo().apply {
@@ -297,6 +284,7 @@ class SandboxVirtualPackageDelegate(
     ): ActivityInfo = ActivityInfo().apply {
         packageName = component.packageName
         name = component.className
+        targetActivity = component.targetActivity
         processName = component.processName
         exported = component.exported
         permission = component.permission
@@ -419,14 +407,6 @@ class SandboxVirtualPackageDelegate(
         "getServiceInfo" -> VirtualComponentKind.SERVICE
         "getReceiverInfo" -> VirtualComponentKind.RECEIVER
         "getProviderInfo" -> VirtualComponentKind.PROVIDER
-        else -> null
-    }
-
-    private fun intentMethodToKind(methodName: String): VirtualComponentKind? = when (methodName) {
-        "resolveIntent", "queryIntentActivities" -> VirtualComponentKind.ACTIVITY
-        "resolveService", "queryIntentServices" -> VirtualComponentKind.SERVICE
-        "queryIntentReceivers" -> VirtualComponentKind.RECEIVER
-        "queryIntentContentProviders" -> VirtualComponentKind.PROVIDER
         else -> null
     }
 

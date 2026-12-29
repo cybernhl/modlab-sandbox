@@ -34,6 +34,7 @@ class ActivityManagerProxy(
     private val contentProviderResolutionDelegate: ContentProviderResolutionDelegate? = null,
     coldStartConfig: ContentProviderColdStartConfig = ContentProviderColdStartConfig(),
     private val myPidProvider: () -> Int = { Process.myPid() },
+    private val legacyStorageBridge: LegacyStoragePermissionBridge? = null,
 ) : AbstractBinderProxy(
     serviceName = SERVICE_NAME,
     binderContext = binderContext,
@@ -70,11 +71,13 @@ class ActivityManagerProxy(
             "publishService",
             "serviceDoneExecuting",
             "setServiceForeground",
-            "checkPermission",
             "checkUriPermission",
             "getServices",
             interceptor = RewriteArgsInterceptor(),
         )
+        registerInterceptor("checkPermission") { inv ->
+            legacyStorageBridge?.interceptCheckPermissionOrProceed(inv) ?: RewriteArgsInterceptor().intercept(inv)
+        }
         registerInterceptor(
             "getRunningAppProcesses",
             interceptor = MethodInterceptor { interceptGetRunningAppProcesses(it) },
@@ -113,9 +116,7 @@ class ActivityManagerProxy(
                 info.pkgList = arrayOf(binderContext.guestPackageName)
                 filtered.add(info)
             } else if (hostPkg.isBlank() || info.processName != hostPkg) {
-                // Never expose the host main process to guests: apps that clean up their process
-                // group via getRunningAppProcesses() + Process.killProcess() would otherwise
-                // SIGKILL the sandbox host process itself when exiting.
+                // Hide the host main process so guest process-group cleanup cannot SIGKILL it.
                 filtered.add(info)
             }
         }

@@ -51,6 +51,7 @@ private:
         void** slot = nullptr;
         void* original_value = nullptr;
         void* replacement = nullptr;
+        void* written_value = nullptr;
     };
 
     GotPatchStats PatchInternalLocked(

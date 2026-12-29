@@ -91,6 +91,11 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    packaging {
+        jniLibs {
+            excludes += "**/libmodlab_guest_shadowhook_shim.so"
+        }
+    }
 }
 
 dependencies {

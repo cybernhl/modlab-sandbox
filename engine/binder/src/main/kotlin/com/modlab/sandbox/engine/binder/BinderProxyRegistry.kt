@@ -19,6 +19,7 @@ import com.modlab.sandbox.engine.binder.proxies.ContentServiceProxy
 import com.modlab.sandbox.engine.binder.proxies.InputMethodManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.JobInfoDelegate
 import com.modlab.sandbox.engine.binder.proxies.JobSchedulerProxy
+import com.modlab.sandbox.engine.binder.proxies.LegacyStoragePermissionBridge
 import com.modlab.sandbox.engine.binder.proxies.LocaleManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.NewIntentUnwrapper
 import com.modlab.sandbox.engine.binder.proxies.NotificationIconConverter
@@ -26,6 +27,7 @@ import com.modlab.sandbox.engine.binder.proxies.NotificationManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.PackageInstallerProxy
 import com.modlab.sandbox.engine.binder.proxies.PackageManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.PermissionManagerProxy
+import com.modlab.sandbox.engine.binder.proxies.PermissionResultTransactionRewriter
 import com.modlab.sandbox.engine.binder.proxies.ShortcutManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.StorageManagerProxy
 import com.modlab.sandbox.engine.binder.proxies.StorageVolumeDelegate
@@ -56,6 +58,7 @@ data class BinderProxyDelegates(
     val taskDescriptionProtector: TaskDescriptionProtector? = null,
     val notificationIconConverter: NotificationIconConverter? = null,
     val packageInstallerDelegate: VirtualPackageInstallerDelegate? = null,
+    val visualUserSelectedGrantedProvider: () -> Boolean = { false },
 )
 
 /**
@@ -189,11 +192,25 @@ class BinderProxyRegistry(private val binderContext: BinderContext) {
                 serviceManagerHook = serviceManagerHook,
                 uriTransformer = delegates.contentProviderUriTransformer,
             )
+            val legacyStorageBridge = LegacyStoragePermissionBridge(
+                binderContext = binderContext,
+                isVisualUserSelectedGranted = delegates.visualUserSelectedGrantedProvider,
+            )
+            val permissionResultRewriter = PermissionResultTransactionRewriter(legacyStorageBridge)
             registry.register(contentProviderProxy)
             registry.registerAll(
-                buildComponentProxies(binderContext, serviceManagerHook, contentProviderProxy, delegates),
+                buildComponentProxies(
+                    binderContext = binderContext,
+                    serviceManagerHook = serviceManagerHook,
+                    contentProviderProxy = contentProviderProxy,
+                    delegates = delegates,
+                    legacyStorageBridge = legacyStorageBridge,
+                    permissionResultRewriter = permissionResultRewriter,
+                ),
             )
-            registry.registerAll(buildSystemProxies(binderContext, serviceManagerHook, delegates))
+            registry.registerAll(
+                buildSystemProxies(binderContext, serviceManagerHook, delegates, legacyStorageBridge),
+            )
             return registry
         }
 
@@ -202,6 +219,8 @@ class BinderProxyRegistry(private val binderContext: BinderContext) {
             serviceManagerHook: ServiceManagerHook,
             contentProviderProxy: ContentProviderProxy,
             delegates: BinderProxyDelegates,
+            legacyStorageBridge: LegacyStoragePermissionBridge,
+            permissionResultRewriter: PermissionResultTransactionRewriter,
         ): List<AbstractBinderProxy> = listOf(
             ActivityManagerProxy(
                 binderContext = binderContext,
@@ -209,12 +228,14 @@ class BinderProxyRegistry(private val binderContext: BinderContext) {
                 contentProviderProxy = contentProviderProxy,
                 intentDelegate = delegates.activityServiceIntentDelegate,
                 contentProviderResolutionDelegate = delegates.contentProviderResolutionDelegate,
+                legacyStorageBridge = legacyStorageBridge,
             ),
             ActivityTaskManagerProxy(
                 binderContext = binderContext,
                 serviceManagerHook = serviceManagerHook,
                 startIntentDelegate = delegates.activityStartIntentDelegate,
                 taskDescriptionProtector = delegates.taskDescriptionProtector,
+                legacyStorageBridge = legacyStorageBridge,
             ),
             ActivityClientProxy(
                 binderContext = binderContext,
@@ -229,15 +250,18 @@ class BinderProxyRegistry(private val binderContext: BinderContext) {
                 packageInstallerProxy = delegates.packageInstallerDelegate?.let { installerDelegate ->
                     PackageInstallerProxy(binderContext = binderContext, delegate = installerDelegate)
                 },
+                legacyStorageBridge = legacyStorageBridge,
             ),
             delegates.sharedActivityThreadHandlerProxy?.also { existing ->
                 existing.launchCallback = delegates.activityLaunchCallback
                 existing.newIntentUnwrapper = delegates.newIntentUnwrapper
+                existing.permissionResultRewriter = permissionResultRewriter
             } ?: ActivityThreadHandlerProxy(
                 binderContext = binderContext,
                 serviceManagerHook = serviceManagerHook,
                 initialCallback = delegates.activityLaunchCallback,
                 initialNewIntentUnwrapper = delegates.newIntentUnwrapper,
+                initialPermissionResultRewriter = permissionResultRewriter,
             ),
         )
 
@@ -245,8 +269,9 @@ class BinderProxyRegistry(private val binderContext: BinderContext) {
             binderContext: BinderContext,
             serviceManagerHook: ServiceManagerHook,
             delegates: BinderProxyDelegates,
+            legacyStorageBridge: LegacyStoragePermissionBridge,
         ): List<AbstractBinderProxy> = listOf(
-            PermissionManagerProxy(binderContext, serviceManagerHook),
+            PermissionManagerProxy(binderContext, serviceManagerHook, legacyStorageBridge),
             AppOpsManagerProxy(binderContext, serviceManagerHook),
             StorageManagerProxy(
                 binderContext = binderContext,
