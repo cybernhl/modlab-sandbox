@@ -3,9 +3,7 @@ package com.modlab.sandbox.onboarding
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,11 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.modlab.sandbox.core.common.compat.NotificationPermissionCompat
 import com.modlab.sandbox.core.designsystem.components.ModLabIconTone
 import com.modlab.sandbox.core.designsystem.components.ModLabTermsContent
 import com.modlab.sandbox.core.designsystem.components.ModLabTermsSectionList
@@ -128,10 +126,12 @@ fun OnboardingScreen(
                         notificationsGranted = notificationsGranted,
                         storageGranted = storageGranted,
                         onRequestNotifications = {
-                            if (askedNotificationOnce && !notificationsGranted) {
-                                openNotificationSettings(context)
-                            } else {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            if (NotificationPermissionCompat.requiresRuntimePermission()) {
+                                if (askedNotificationOnce && !notificationsGranted) {
+                                    openNotificationSettings(context)
+                                } else {
+                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
                             }
                         },
                         onRequestStorage = { openAllFilesAccessSettings(context) },
@@ -286,12 +286,7 @@ private fun OnboardingBottomBar(
 }
 
 private fun isNotificationsGranted(context: Context): Boolean =
-    // POST_NOTIFICATIONS runtime permission exists only on API 33+; older systems grant by default.
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+    NotificationPermissionCompat.isGranted(context)
 
 private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
