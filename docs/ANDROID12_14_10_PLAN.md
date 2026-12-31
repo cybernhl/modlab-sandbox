@@ -15,8 +15,8 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] 真機驗證（待 Sit 提供 Android 12 arm64 裝置）：安裝/啟動/客體登入/STORAGE_IDENTITY 診斷
 
 ## Android 13（API 33）
-- [ ] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
-- [ ] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED）
+- [x] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
+- [x] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED；靜態通過，INSTALLED 待真機）
 - [ ] Per-app language、photo picker（客體媒體存取路徑）
 - [ ] 真機驗證（待裝置）
 
@@ -31,3 +31,11 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] Binder 簽名矩陣往下加 API 29 欄位；hidden API greylist 差異
 - [ ] Dark theme / gesture nav 客體相容
 - [ ] 真機驗證（待裝置）
+
+## Android 13 靜態稽核（2027-01-01，feat/android13-api33）
+- TIRAMISU 守衛逐一核對通過：typed `getParcelableExtra`（SandboxPackageInstallModels、GuestPackageInstallInterceptor、SandboxIpcPayloadCodec 的 SharedMemory）皆 33+ 用新簽名、以下走 deprecated 舊簽名；`RECEIVER_NOT_EXPORTED`/`RECEIVER_EXPORTED`（ModLabApplication、StaticReceiverRegistrar）33+ 帶旗標、以下舊簽名；`TaskDescription.Builder`（GuestTaskDescriptionPatcher）33 以下退回 deprecated 建構子；PackageManagerCompat flags 物件 33+、以下 int 多載。
+- `LocaleManagerProxy.minApiLevel = TIRAMISU`：API 30–32 為 DEGRADED 跳過安裝、33 起啟用，邊界有 ApiGatedServiceDegradationTest 覆蓋 — 靜態通過，33 真機確認 binder.services 中 locale 為 INSTALLED。
+- POST_NOTIFICATIONS：`isNotificationsGranted` 在 33 以下直接回 true；manifest 已宣告。次要發現：OnboardingScreen 的請求按鈕在 33 以下若被點按仍會 launch POST_NOTIFICATIONS（系統自動拒絕、不崩潰，但會翻轉 askedNotificationOnce）— 建議加 SDK 守衛，併入下次 code 增量。
+- READ_MEDIA_IMAGES/VIDEO/AUDIO 已宣告於 manifest；LegacyStoragePermissionBridge 把舊客體的 READ_EXTERNAL_STORAGE 翻譯為 READ_MEDIA_*（含 VISUAL_USER_SELECTED），有單元測試 — 靜態通過。
+- 未使用 Photo Picker API（無 PickVisualMedia），客體媒體存取走 SAF/權限路徑，13 真機驗證檔案選擇即可。
+- 待真機（Sit 已有 Android 13 裝置）：安裝/啟動、客體登入、通知權限流程、locale proxy INSTALLED、STORAGE_IDENTITY 診斷、檔案選擇。
