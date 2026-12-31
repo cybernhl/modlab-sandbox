@@ -31,3 +31,11 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] Binder 簽名矩陣往下加 API 29 欄位；hidden API greylist 差異
 - [ ] Dark theme / gesture nav 客體相容
 - [ ] 真機驗證（待裝置）
+
+## 分支策略（Sit 2027-01-01）
+每代一條分支：feat/android12-api31、feat/android13-api33、feat/android14-api34、feat/android10-api29，皆自 feat/android11-api30-support 分出。靜態稽核/適配在各自分支做，驗證後再併回 android11 分支（不合併 main）。
+
+## Android 12 靜態稽核（2027-01-01，feat/android12-api31）
+- AttributionSource 路徑（TypeBasedArgRewriter、GuestContextIdentityPatcher、GuestProviderCallingIdentity）皆以 API 31 守衛，API 30 不觸發、31+ 生效 — 核對通過
+- Manifest exported 全數標註 — 通過
+- 待真機：dynamic color、精確鬧鐘/藍牙權限 proxy、splash 行為、STORAGE_IDENTITY（API 31 的 StorageManager 路徑與 30 略有不同，需實測確認 getPackageUid 修復同樣覆蓋）
