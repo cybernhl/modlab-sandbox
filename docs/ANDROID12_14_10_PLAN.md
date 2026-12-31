@@ -3,6 +3,8 @@
 Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34）→ 10（API 29）。
 理由：逐級往上、守衛已照 31/33/34 寫，逐代驗證可精確定位；API 29 是最大一跳（minSdk 再降、Binder/hidden API 再適配一層），放最後。
 前提：Android 11（API 30）K20 Pro 實測 v1.4.0e 可運行（細部診斷待回傳）。
+裝置（Sit 2027-01-01）：Android 13/14/10 真機已有，12 待找。
+執行調整：靜態稽核照 12→13→14→10；真機驗證照裝置到位 13→14→10，12 找到裝置再補測。
 
 ## Android 12（API 31/32）
 - [ ] 靜態稽核：S 守衛 5 處（dynamic color、AttributionSource、BackgroundServiceStartNotAllowed、storage identity 相關）逐一核對 API 31/32 行為
