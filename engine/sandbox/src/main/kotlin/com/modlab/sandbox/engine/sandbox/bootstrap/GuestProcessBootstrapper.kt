@@ -319,7 +319,31 @@ class GuestProcessBootstrapper(
         val externalDir = runCatching {
             android.os.Environment.getExternalStorageDirectory()?.absolutePath
         }.getOrElse { "error:${it.javaClass.simpleName}" }
-        return "opPackage=$opPackage opUid=$opUid volumes=$volumeCount externalDir=$externalDir"
+        // Deeper identity chain: bound application info, packages-for-uid fallback,
+        // primary volume state, and app-specific external dir (all share the same
+        // opPackage -> uid -> volume resolution on API 30).
+        val boundInfo = runCatching {
+            val threadClass = Class.forName("android.app.ActivityThread")
+            val thread = threadClass.getMethod("currentActivityThread").invoke(null)
+            val boundField = threadClass.getDeclaredField("mBoundApplication").apply { isAccessible = true }
+            val bound = boundField.get(thread)
+            val appInfoField = bound.javaClass.getDeclaredField("appInfo").apply { isAccessible = true }
+            val appInfo = appInfoField.get(bound) as? android.content.pm.ApplicationInfo
+            "${appInfo?.packageName}/${appInfo?.uid}"
+        }.getOrNull()
+        val packagesForUid = runCatching {
+            environment.guestContext.packageManager
+                .getPackagesForUid(android.os.Process.myUid())?.joinToString(",")
+        }.getOrNull()
+        val externalState = runCatching {
+            android.os.Environment.getExternalStorageState()
+        }.getOrElse { "error:${it.javaClass.simpleName}" }
+        val externalFilesDir = runCatching {
+            environment.guestContext.getExternalFilesDir(null)?.absolutePath
+        }.getOrElse { "error:${it.javaClass.simpleName}" }
+        return "opPackage=$opPackage opUid=$opUid volumes=$volumeCount externalDir=$externalDir " +
+            "boundAppInfo=$boundInfo packagesForUid=[$packagesForUid] " +
+            "externalState=$externalState externalFilesDir=$externalFilesDir"
     }
 
     private fun logFailure(step: GuestBootstrapStep, request: GuestBootstrapRequest, failure: AppResult.Failure) {
