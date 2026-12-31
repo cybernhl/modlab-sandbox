@@ -40,6 +40,24 @@ object GuestContextIdentityPatcher {
         if (opField != null && reflector.setFieldValue(opField, impl, hostPackageName) is AppResult.Success) {
             patched = true
         }
+        // ActivityThread.currentOpPackageName() reads LoadedApk.getOpPackageName(), not
+        // ContextImpl. Framework paths such as StorageManager.getVolumeList() (API 30:
+        // currentOpPackageName -> getPackageUid -> uid<=0 returns empty volumes, then
+        // Environment.getExternalStorageDirectory() indexes [0] and crashes guests) must
+        // therefore also see the host package on the guest LoadedApk.
+        val packageInfoField = (reflector.findField(impl.javaClass, "mPackageInfo") as? AppResult.Success)?.data
+        val loadedApk = packageInfoField?.let {
+            (reflector.getFieldValue(it, impl) as? AppResult.Success)?.data
+        }
+        if (loadedApk != null) {
+            val loadedApkOpField =
+                (reflector.findField(loadedApk.javaClass, "mOpPackageName") as? AppResult.Success)?.data
+            if (loadedApkOpField != null &&
+                reflector.setFieldValue(loadedApkOpField, loadedApk, hostPackageName) is AppResult.Success
+            ) {
+                patched = true
+            }
+        }
         // ContextImpl.mAttributionSource / AttributionSource exist only on API 31+.
         val attrField = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (reflector.findField(impl.javaClass, "mAttributionSource") as? AppResult.Success)?.data

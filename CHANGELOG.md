@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0d] - 2027-01-01
+
+### Android 11 真機修復（第二輪，Redmi K20 Pro / API 30）
+- v1.4.0c 後同機重測仍崩於 `Environment.getExternalStorageDirectory()`，log 有 `StorageManager: Missing UID; no storage volumes available`：API 30 的 `StorageManager.getVolumeList()` 先以 `ActivityThread.currentOpPackageName()`（讀 LoadedApk）查 `getPackageUid`，客體包名查得 uid<=0 就直接回空陣列，根本沒走到 mount proxy，v1.4.0c 的 proxy 層修復因此未生效。
+- 修復：`GuestContextIdentityPatcher` 除 ContextImpl 外，同步把 guest LoadedApk 的 `mOpPackageName` 設為宿主包名，讓 framework 身分路徑（StorageManager 等）以宿主身分查詢。
+- `ModLabVersion` 常數同步至 1.4.0d/144（先前停在 1.4.0a/140，診斷報告版本因此失真）。
+
+---
+
 ## [1.4.0c] - 2027-01-01
 
 ### Android 11 真機修復（Redmi K20 Pro / API 30 實測）
