@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0a] - 2026-12-31
+
+### Android 11 支援（進行中，第一個里程碑）
+- `minSdk` 由 35 降至 30，目標支援 Android 11–17+（API 30–37），arm64-v8a 不變。
+- 新增 `PackageManagerCompat`：API 33+ 用旗標物件，API 30–32 用舊 int 多載。
+- Dynamic color（31+）、AttributionSource（31+，pid 34+、deviceId 35+）、registerReceiver 旗標（33+）、POST_NOTIFICATIONS（33+）、TaskDescription.Builder（33+）、typed getParcelableExtra/getParcelable（33+）、overrideActivityTransition（34+）、SigningInfo 公開建構子（35+）皆加版本守衛與舊系統降級路徑。
+- Manifest 補舊系統權限：READ_EXTERNAL_STORAGE（≤32）、BLUETOOTH/BLUETOOTH_ADMIN（≤30）。
+- GitHub Actions 全量驗證（spotless、detekt、lint NewApi 零錯誤、單元測試、releaseVerify、16KB 對齊）通過。
+- 注意：Binder proxy / 隱藏 API 的 API 30–34 簽名適配與真機驗證尚在進行，Android 11 上客體運行未宣稱可用。
+
+---
+
 ## [1.4.0] - 2026-12-30
 
 > [!IMPORTANT]

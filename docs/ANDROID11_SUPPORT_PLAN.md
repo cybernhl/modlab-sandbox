@@ -31,7 +31,7 @@
 - 驗收：push 後 Actions 有跑、status 分支有結果、main 不受影響
 - 附帶：AGENTS.md「禁止 SDK_INT<35 分支」紅線需在 Phase 1 前修訂為「API 30+，版本分支集中在 compat 層」
 
-### Phase 1 — 建置打通（minSdk 30 能編譯，進行中）
+### Phase 1 — 建置打通（完成，2026-12-31 CI success run 52934133132，v1.4.0a）
 - `ProjectConfig.MIN_SDK 35 → 30`（compileSdk 37、targetSdk 35 先不動）
 - Manifest：新權限加 `android:maxSdkVersion` 或保留宣告（舊系統自動忽略未知權限，但 READ_MEDIA_* 等需對應舊權限 READ_EXTERNAL_STORAGE maxSdk 32）；foregroundServiceType 等屬性舊系統忽略但需確認 manifest merger 不報錯
 - 依賴 minSdk 地板檢查：Compose BOM 2026.12、Material3 1.5、core-ktx 1.15、activity 1.10、Room 2.8、Hilt 2.61、DataStore——若某依賴要求 >30，降版或加 `tools:overrideLibrary`（後者有 runtime 風險，優先降版）
@@ -39,7 +39,7 @@
 - Android Lint NewApi 錯誤清單即 Phase 2 的工作清單；先讓 `assembleDebug` + lint 過（允許暫時 baseline，但 baseline 項目必須逐項銷帳，不可長期保留）
 - 驗收：Actions 上 assembleDebug + verifyAll 綠（或只剩已登記的 baseline）
 
-### Phase 2 — 公開 API 相容層
+### Phase 2 — 公開 API 相容層（主體完成：lint NewApi 零錯誤；LocaleManager/權限流程細節待真機驗證）
 - 在 `core/common` 建 compat 層，版本判斷只准出現在這裡（和 engine 的簽名適配層），feature/engine 業務碼不散落 SDK_INT
 - PackageManager flags：API 33+ 用 *Flags 物件，30–32 用舊 int 多載（9–10 檔）
 - AttributionSource：API 31+ 現行路徑；30 用 opPackageName/attributionTag 舊路徑（13 檔，含 GuestContextIdentityPatcher）
