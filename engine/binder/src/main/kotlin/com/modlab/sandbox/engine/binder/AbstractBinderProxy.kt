@@ -1,5 +1,6 @@
 package com.modlab.sandbox.engine.binder
 
+import android.os.Build
 import android.os.IBinder
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
@@ -22,6 +23,12 @@ abstract class AbstractBinderProxy(
     protected val serviceManagerHook: ServiceManagerHook = ServiceManagerHook.Default,
 ) : InvocationHandler {
     protected open val stubClassName: String? = null
+
+    /**
+     * First API level where the target system service exists. Below it, installation is
+     * skipped as an explicit degradation instead of a failure (e.g. `locale` is API 33+).
+     */
+    protected open val minApiLevel: Int = Build.VERSION_CODES.R
     protected open val defaultRewriteOptions: RewriteOptions = RewriteOptions.DEFAULT
 
     private val interceptors = ConcurrentHashMap<String, MethodInterceptor>()
@@ -61,6 +68,18 @@ abstract class AbstractBinderProxy(
      * Installs this proxy into `ServiceManager.sCache` (or a service-specific hook point).
      */
     open fun install(): BinderHookResult {
+        // SDK_INT is 0 in JVM unit tests, where install paths run against fakes.
+        if (Build.VERSION.SDK_INT in 1 until minApiLevel) {
+            return markDegraded(
+                binderContext.reportError(
+                    serviceName = serviceName,
+                    methodName = "install",
+                    code = BinderErrorCodes.SERVICE_NOT_FOUND,
+                    message = "Service '$serviceName' requires API $minApiLevel+ " +
+                        "(device API ${Build.VERSION.SDK_INT}); proxy skipped as degraded",
+                ),
+            )
+        }
         val stubClass = stubClassName
         if (stubClass == null) {
             return recordFailure(

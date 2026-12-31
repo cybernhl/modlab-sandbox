@@ -1,5 +1,6 @@
 package com.modlab.sandbox.engine.binder.proxies
 
+import android.os.Build
 import android.os.LocaleList
 import com.modlab.sandbox.engine.binder.AbstractBinderProxy
 import com.modlab.sandbox.engine.binder.BinderContext
@@ -25,6 +26,9 @@ class LocaleManagerProxy(
     serviceManagerHook = serviceManagerHook,
 ) {
     override val stubClassName: String = STUB_CLASS
+
+    // ILocaleManager / per-app locales exist only on API 33+.
+    override val minApiLevel: Int = Build.VERSION_CODES.TIRAMISU
 
     private val guestLocalesByPackage = ConcurrentHashMap<String, Any>()
 
