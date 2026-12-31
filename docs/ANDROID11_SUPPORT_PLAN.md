@@ -3,6 +3,8 @@
 狀態：執行中（分支 `feat/android11-api30-support`）
 目標：`minSdk 35 → 30`，即支援 Android 11–17+（API 30–37），arm64-v8a 不變。
 原則：本機不跑 Gradle（127.0.0.1 權限彈窗問題），所有 build/lint/test 走 GitHub Actions，push 分支觸發、結果回報到 `ci-status/android11` 分支供遠端迭代。
+分支策略（Sit 2026-12-31 指示）：本分支已設為 repo 預設分支，**不合併回 main**，直接在本分支以 GitHub Actions 產 APK。
+版號策略：最新正式版 v1.4.0（versionCode 140）；本分支每個可交付 APK 里程碑依序 v1.4.0a、v1.4.0b、… v1.4.0z（versionName 同步、versionCode 141–166），打 tag `v1.4.0<字母>` 觸發 release workflow 產 APK 到 GitHub Release，CHANGELOG 同步加版本段落。
 
 注意：降到 API 30 不是只適配 Android 11，而是 API 30、31/32、33、34 四個世代都要能跑，同時不能弄壞既有 35–37。
 
