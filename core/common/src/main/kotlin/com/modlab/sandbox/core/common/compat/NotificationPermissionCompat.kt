@@ -14,11 +14,15 @@ import android.os.Build
  */
 object NotificationPermissionCompat {
 
-    fun requiresRuntimePermission(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
-        sdkInt >= Build.VERSION_CODES.TIRAMISU
+    fun requiresRuntimePermission(sdkInt: Int = Build.VERSION.SDK_INT): Boolean {
+        return sdkInt >= Build.VERSION_CODES.TIRAMISU
+    }
 
-    fun isGranted(context: Context): Boolean =
-        !requiresRuntimePermission() ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    fun isGranted(context: Context): Boolean {
+        if (!requiresRuntimePermission()) {
+            return true
+        }
+        val result = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+        return result == PackageManager.PERMISSION_GRANTED
+    }
 }
