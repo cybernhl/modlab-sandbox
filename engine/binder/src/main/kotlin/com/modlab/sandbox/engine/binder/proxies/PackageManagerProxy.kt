@@ -189,10 +189,9 @@ class PackageManagerProxy(
         // which then crashes Environment.getExternalStorageDirectory() on [0]. The guest
         // slot runs under the host UID, so host/guest package queries must answer hostUid
         // directly, ahead of stealth hiding or virtual-record resolution.
-        if (binderContext.hostUid > 0 &&
-            (queriedPackage == binderContext.hostPackageName ||
-                queriedPackage == binderContext.guestPackageName)
-        ) {
+        val isSlotPackage = queriedPackage == binderContext.hostPackageName ||
+            queriedPackage == binderContext.guestPackageName
+        if (binderContext.hostUid > 0 && isSlotPackage) {
             return binderContext.hostUid
         }
         val delegate = virtualPackageDelegate

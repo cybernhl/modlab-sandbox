@@ -269,13 +269,7 @@ class GuestProcessBootstrapper(
                 event = "BOOTSTRAP_DONE",
                 detail = formatBootstrapDoneDetail(ioStatus, binderReport, xposedReport),
             )
-            recorder.recordLaunchEvent(
-                packageName = pkg.packageName,
-                userId = pkg.userId,
-                slotIndex = request.slotIndex,
-                event = "STORAGE_IDENTITY",
-                detail = storageIdentityDetail(environment),
-            )
+            recordStorageIdentity(pkg, request, recorder, environment)
         }
         val report = GuestBootstrapReport(
             packageName = pkg.packageName,
@@ -292,6 +286,21 @@ class GuestProcessBootstrapper(
         )
         StubRuntimeHooks.jobDispatcher = VirtualJobDispatcher(report = report, logger = logger)
         return report
+    }
+
+    private fun recordStorageIdentity(
+        pkg: VirtualPackageRecord,
+        request: GuestBootstrapRequest,
+        recorder: GuestCrashAndLaunchLogRecorder,
+        environment: GuestEnvironment,
+    ) {
+        recorder.recordLaunchEvent(
+            packageName = pkg.packageName,
+            userId = pkg.userId,
+            slotIndex = request.slotIndex,
+            event = "STORAGE_IDENTITY",
+            detail = storageIdentityDetail(environment),
+        )
     }
 
     /**
