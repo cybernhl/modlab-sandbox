@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.os.Bundle
-import androidx.annotation.RequiresApi
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
 import com.modlab.sandbox.core.error.AppResult
 
@@ -104,7 +103,7 @@ object GuestContextIdentityPatcher {
         return current
     }
 
-    @RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     private fun buildHostAttributionSource(
         current: AttributionSource?,
         hostPackageName: String,

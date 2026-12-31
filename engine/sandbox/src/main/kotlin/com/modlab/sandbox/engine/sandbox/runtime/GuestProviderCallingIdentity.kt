@@ -59,7 +59,7 @@ class GuestProviderCallingIdentity(
         reflector.invokeMethod(setter, provider, previousAttribution)
     }
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     private fun findSetCallingAttributionMethod() = (
         reflector.findMethod(
             ContentProvider::class.java,

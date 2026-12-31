@@ -48,7 +48,7 @@ data class RewriteStats(
 internal interface AndroidArgFactory {
     fun createComponentName(packageName: String, className: String): ComponentName
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     fun rebuildAttributionSource(
         source: AttributionSource,
         newPackageName: String?,
@@ -63,7 +63,7 @@ internal object DefaultAndroidArgFactory : AndroidArgFactory {
     override fun createComponentName(packageName: String, className: String): ComponentName =
         ComponentName(packageName, className)
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     override fun rebuildAttributionSource(
         source: AttributionSource,
         newPackageName: String?,
@@ -225,7 +225,7 @@ internal class ArgRewriterEngine(private val factory: AndroidArgFactory = Defaul
         return changed
     }
 
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    @android.annotation.TargetApi(Build.VERSION_CODES.S)
     internal fun rewriteAttributionSourceRecursive(
         source: AttributionSource,
         context: BinderContext,
