@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewTreeObserver
+import android.os.Build
 import com.modlab.sandbox.core.common.icon.SandboxIconBadgeRenderer
 import com.modlab.sandbox.core.common.icon.SandboxIconMemoryCache
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
@@ -177,6 +178,15 @@ object GuestTaskDescriptionPatcher {
             activity.isTaskRoot
 
     internal fun buildTaskDescription(label: String, icon: Bitmap?): ActivityManager.TaskDescription {
+        // TaskDescription.Builder exists only on API 33+; older systems use the deprecated constructors.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            @Suppress("DEPRECATION")
+            return if (icon != null) {
+                ActivityManager.TaskDescription(label, icon)
+            } else {
+                ActivityManager.TaskDescription(label)
+            }
+        }
         val builderResult = runCatching {
             val builder = ActivityManager.TaskDescription.Builder().setLabel(label)
             val td = builder.build()
