@@ -67,17 +67,22 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
         // Older releases (incl. API 30) keep SigningDetails nested under PackageParser;
         // newer ones use the top-level android.content.pm.SigningDetails. Trying only
         // the modern name would leave signingInfo null where the nested class is used.
-        for (className in SIGNING_DETAILS_CLASS_CANDIDATES) {
-            val detailsClass = (reflector.findClass(className) as? AppResult.Success)?.data ?: continue
-            val details = instantiateSigningDetails(detailsClass, currentSigners, pastSigners) ?: continue
-            val infoCtor =
-                (reflector.findConstructor(SigningInfo::class.java, detailsClass) as? AppResult.Success)?.data
-                    ?: continue
-            val info = (runCatchingResult { infoCtor.newInstance(details) as? SigningInfo } as? AppResult.Success)
-                ?.data
-            if (info != null) return info
+        return SIGNING_DETAILS_CLASS_CANDIDATES.firstNotNullOfOrNull { className ->
+            tryBuildFromDetailsClass(className, currentSigners, pastSigners)
         }
-        return null
+    }
+
+    private fun tryBuildFromDetailsClass(
+        className: String,
+        currentSigners: Array<Signature>,
+        pastSigners: Array<Signature>?,
+    ): SigningInfo? {
+        val detailsClass = (reflector.findClass(className) as? AppResult.Success)?.data ?: return null
+        val details = instantiateSigningDetails(detailsClass, currentSigners, pastSigners) ?: return null
+        val infoCtor =
+            (reflector.findConstructor(SigningInfo::class.java, detailsClass) as? AppResult.Success)?.data
+                ?: return null
+        return (runCatchingResult { infoCtor.newInstance(details) as? SigningInfo } as? AppResult.Success)?.data
     }
 
     private fun instantiateSigningDetails(
