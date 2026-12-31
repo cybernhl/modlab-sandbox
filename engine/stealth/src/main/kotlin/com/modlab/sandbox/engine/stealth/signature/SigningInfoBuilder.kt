@@ -77,12 +77,14 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
         currentSigners: Array<Signature>,
         pastSigners: Array<Signature>?,
     ): SigningInfo? {
-        val detailsClass = (reflector.findClass(className) as? AppResult.Success)?.data ?: return null
-        val details = instantiateSigningDetails(detailsClass, currentSigners, pastSigners) ?: return null
-        val infoCtor =
-            (reflector.findConstructor(SigningInfo::class.java, detailsClass) as? AppResult.Success)?.data
-                ?: return null
-        return (runCatchingResult { infoCtor.newInstance(details) as? SigningInfo } as? AppResult.Success)?.data
+        val detailsClass = (reflector.findClass(className) as? AppResult.Success)?.data
+        val details = detailsClass?.let { instantiateSigningDetails(it, currentSigners, pastSigners) }
+        val infoCtor = detailsClass?.takeIf { details != null }?.let {
+            (reflector.findConstructor(SigningInfo::class.java, it) as? AppResult.Success)?.data
+        }
+        return infoCtor?.let { ctor ->
+            (runCatchingResult { ctor.newInstance(details) as? SigningInfo } as? AppResult.Success)?.data
+        }
     }
 
     private fun instantiateSigningDetails(
