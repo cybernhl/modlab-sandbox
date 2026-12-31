@@ -1,5 +1,6 @@
 package com.modlab.sandbox.engine.sandbox.ipc
 
+import android.os.Build
 import android.os.Bundle
 import android.os.SharedMemory
 import android.system.OsConstants
@@ -278,8 +279,12 @@ private class BundlePayloadSource(private val bundle: Bundle) : IpcPayloadSource
     override fun getInlineJson(): String? = bundle.getString(SandboxIpcContract.KEY_PAYLOAD_JSON)
 
     override fun getSharedMemory(): SharedMemoryHandle? {
-        val shmem = bundle.getParcelable(SandboxIpcContract.KEY_PAYLOAD_SHMEM, SharedMemory::class.java)
-            ?: return null
+        val shmem = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            bundle.getParcelable(SandboxIpcContract.KEY_PAYLOAD_SHMEM, SharedMemory::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            bundle.getParcelable<SharedMemory>(SandboxIpcContract.KEY_PAYLOAD_SHMEM)
+        } ?: return null
         return AndroidSharedMemoryHandle(shmem)
     }
 
