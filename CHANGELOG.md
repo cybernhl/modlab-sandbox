@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0c] - 2027-01-01
+
+### Android 11 真機修復（Redmi K20 Pro / API 30 實測）
+- 實測結果：宿主可安裝、啟動、登入客體 app，Binder proxy 22/22、NativeIO 正常；跳轉對話時客體背景執行緒崩潰於 `Environment.getExternalStorageDirectory()`（`ArrayIndexOutOfBoundsException: length=0`）。
+- 根因：API 30 的 `getExternalStorageDirectory()` 索引 `getExternalDirs()[0]`，而 StorageManager proxy 在 `mount` 拒絕客體身分時降級回傳空 volume 陣列。
+- 修復：`getVolumeList` 永遠不回空陣列——服務拒絕或回空時用上次成功快取，否則合成 primary emulated StorageVolume（`/storage/emulated/<userId>`）；附單元測試。
+
+---
+
 ## [1.4.0b] - 2026-12-31
 
 ### Android 11 支援（第二個里程碑：Phase 3/4 靜態適配）
