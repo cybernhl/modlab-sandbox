@@ -14,9 +14,7 @@ import android.os.Build
  */
 object NotificationPermissionCompat {
 
-    fun requiresRuntimePermission(sdkInt: Int = Build.VERSION.SDK_INT): Boolean {
-        return sdkInt >= Build.VERSION_CODES.TIRAMISU
-    }
+    fun requiresRuntimePermission(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.TIRAMISU
 
     fun isGranted(context: Context): Boolean {
         if (!requiresRuntimePermission()) {

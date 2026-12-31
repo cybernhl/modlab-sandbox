@@ -285,9 +285,7 @@ private fun OnboardingBottomBar(
     }
 }
 
-private fun isNotificationsGranted(context: Context): Boolean {
-    return NotificationPermissionCompat.isGranted(context)
-}
+private fun isNotificationsGranted(context: Context): Boolean = NotificationPermissionCompat.isGranted(context)
 
 private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
