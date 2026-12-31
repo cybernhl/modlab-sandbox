@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0e] - 2027-01-01
+
+### Android 11 真機修復（第三輪，Redmi K20 Pro / API 30）
+- v1.4.0d 後仍崩，`Missing UID` 還在：斷點在 `getPackageUid(opPackage)` 回 <=0（stealth 隱藏宿主包名回 -1 或 virtual delegate 查無 record）。修復：`PackageManagerProxy.interceptPackageUid` 對宿主/客體包名直接回 hostUid，排在 stealth/delegate 之前。
+- 新增 `STORAGE_IDENTITY` 診斷事件：opPackage、opUid、volumes、externalDir、boundAppInfo、packagesForUid、externalState、externalFilesDir，整條身分鏈一次可見。
+- 客體 Muse APK（21.0.0.30.138）51 個 .so DT_NEEDED 審計零缺失，確認崩潰與 native 無關。
+- Sit 以 CI run 53022952626 產物實測可運行（細部待確認）。
+
+---
+
 ## [1.4.0d] - 2027-01-01
 
 ### Android 11 真機修復（第二輪，Redmi K20 Pro / API 30）
