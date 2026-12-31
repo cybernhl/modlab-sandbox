@@ -7,6 +7,7 @@ import com.modlab.sandbox.engine.api.LaunchStage
 import com.modlab.sandbox.engine.binder.BinderInstallReport
 import com.modlab.sandbox.engine.nativeio.NativeIoStatus
 import com.modlab.sandbox.engine.sandbox.diagnostics.GuestCrashAndLaunchLogRecorder
+import com.modlab.sandbox.engine.sandbox.pkg.VirtualPackageRecord
 import com.modlab.sandbox.engine.sandbox.diagnostics.GuestCrashMetadata
 import com.modlab.sandbox.engine.sandbox.diagnostics.GuestLifecycleCrashMonitor
 import com.modlab.sandbox.engine.sandbox.runtime.VirtualJobDispatcher
