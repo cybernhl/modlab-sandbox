@@ -77,6 +77,8 @@ internal object DefaultAndroidArgFactory : AndroidArgFactory {
             // pid/deviceId accessors exist only on API 34+.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 setPid(source.pid)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 setDeviceId(source.deviceId)
             }
         }

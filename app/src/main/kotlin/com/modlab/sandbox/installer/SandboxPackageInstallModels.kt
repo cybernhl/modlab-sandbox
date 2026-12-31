@@ -2,6 +2,7 @@ package com.modlab.sandbox.installer
 
 import android.content.Intent
 import android.content.IntentSender
+import android.os.Build
 import com.modlab.sandbox.core.error.ModLabError
 import com.modlab.sandbox.core.model.SandboxApkPreview
 import com.modlab.sandbox.core.model.VirtualApp
@@ -38,10 +39,16 @@ data class SandboxInstallRequest(
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() },
                     statusReceiver = runCatching {
-                        intent.getParcelableExtra(
-                            SandboxInstallContract.EXTRA_STATUS_RECEIVER,
-                            IntentSender::class.java,
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(
+                                SandboxInstallContract.EXTRA_STATUS_RECEIVER,
+                                IntentSender::class.java,
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(SandboxInstallContract.EXTRA_STATUS_RECEIVER)
+                                as? IntentSender
+                        }
                     }.getOrNull(),
                 )
             }
