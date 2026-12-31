@@ -115,8 +115,11 @@ object GuestContextIdentityPatcher {
             .setAttributionTag(current?.attributionTag)
             .apply {
                 if (current != null) {
-                    setPid(current.pid)
-                    setDeviceId(current.deviceId)
+                    // pid/deviceId accessors exist only on API 34+.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        setPid(current.pid)
+                        setDeviceId(current.deviceId)
+                    }
                     setNext(current.next)
                 }
             }

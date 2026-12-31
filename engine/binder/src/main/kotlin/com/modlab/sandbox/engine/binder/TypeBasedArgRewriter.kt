@@ -70,11 +70,16 @@ internal object DefaultAndroidArgFactory : AndroidArgFactory {
         newUid: Int,
         newNext: AttributionSource?,
     ): AttributionSource = AttributionSource.Builder(newUid)
-        .setPid(source.pid)
         .setPackageName(newPackageName)
         .setAttributionTag(source.attributionTag)
-        .setDeviceId(source.deviceId)
         .setNext(newNext)
+        .apply {
+            // pid/deviceId accessors exist only on API 34+.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                setPid(source.pid)
+                setDeviceId(source.deviceId)
+            }
+        }
         .build()
 
     override fun replaceUriAuthority(uri: Uri, newAuthority: String): Uri =
@@ -127,7 +132,7 @@ internal class ArgRewriterEngine(private val factory: AndroidArgFactory = Defaul
 
     fun rewriteAttributionSourceArgs(args: Array<Any?>, context: BinderContext): Int {
         // AttributionSource arguments exist only in API 31+ AIDL signatures.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0
+        if (Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.S) return 0
         var rewritten = 0
         for (index in args.indices) {
             val source = args[index] as? AttributionSource ?: continue

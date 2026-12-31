@@ -40,16 +40,25 @@ class GuestProviderCallingIdentity(
 
     private fun applyProviderAttribution(provider: ContentProvider, callerPackage: String): Any? {
         // AttributionSource / setCallingAttributionSource exist only on API 31+.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return SENTINEL_UNTOUCHED
-        val attribution = runCatching {
-            AttributionSource.Builder(hostUidProvider())
-                .setPackageName(callerPackage)
-                .build()
-        }.getOrNull() ?: return SENTINEL_UNTOUCHED
-        val setter = findSetCallingAttributionMethod() ?: return SENTINEL_UNTOUCHED
-        return when (val invoked = reflector.invokeMethod(setter, provider, attribution)) {
-            is AppResult.Success -> invoked.data
-            is AppResult.Failure -> SENTINEL_UNTOUCHED
+        // SDK_INT is 0 in JVM unit tests, where the reflective path is exercised with fakes.
+        val supported = Build.VERSION.SDK_INT == 0 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val attribution = if (supported) {
+            runCatching {
+                AttributionSource.Builder(hostUidProvider())
+                    .setPackageName(callerPackage)
+                    .build()
+            }.getOrNull()
+        } else {
+            null
+        }
+        val setter = if (attribution != null) findSetCallingAttributionMethod() else null
+        return if (attribution != null && setter != null) {
+            when (val invoked = reflector.invokeMethod(setter, provider, attribution)) {
+                is AppResult.Success -> invoked.data
+                is AppResult.Failure -> SENTINEL_UNTOUCHED
+            }
+        } else {
+            SENTINEL_UNTOUCHED
         }
     }
 

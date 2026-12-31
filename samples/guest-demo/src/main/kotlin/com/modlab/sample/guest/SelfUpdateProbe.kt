@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
@@ -22,7 +23,13 @@ internal object SelfUpdateProbe {
     private const val READ_TIMEOUT_MS = 15_000
 
     fun versionSummary(context: Context): String = runCatching {
-        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        val pm = context.packageManager
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, 0)
+        }
         val canInstall = context.packageManager.canRequestPackageInstalls()
         "v${info.versionName} (${info.longVersionCode}) · canInstall=$canInstall"
     }.getOrElse { "ERR:${it.javaClass.simpleName}" }

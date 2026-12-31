@@ -113,7 +113,7 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
         pastSigners: Array<Signature>?,
     ): SigningInfo? {
         // Public SigningInfo constructor exists only on API 35+; older systems use SigningDetails reflection.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return null
+        if (Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.VANILLA_ICE_CREAM) return null
         val publicKeys = extractPublicKeys(snapshot.signerCertsBase64)
         val schemeVersion = if (pastSigners != null) SCHEME_VERSION_V3 else SCHEME_VERSION_V2
         val created = runCatchingResult {
