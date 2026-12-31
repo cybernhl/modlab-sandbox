@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0b] - 2026-12-31
+
+### Android 11 支援（第二個里程碑：Phase 3/4 靜態適配）
+- Binder proxy 新增 API 門檻降級：低於 `minApiLevel` 的服務（如 LocaleManager 33+）在舊系統明確跳過並記錄 Degraded，不嘗試安裝；邊界邏輯有單元測試。
+- 新增 `docs/BINDER_API_MATRIX.md`：23 個 proxy 服務的存在版本、門檻與降級方式；Stub 生成為 runtime 反射，AIDL 簽名自動跟隨裝置。
+- Native 層靜態稽核完成：編譯平台跟隨 minSdk 30、動態符號皆有 nullptr 降級、ARM64 PAC 指令在無 PAC CPU 上為 NOP、seccomp 維持 opt-in。
+- `SigningInfoBuilder` 補 `PackageParser$SigningDetails` 舊類名 fallback，API 30 世代客體 `signingInfo` 不再因類名差異回 null。
+- 新增 Android 11 真機測試清單 `docs/ANDROID11_DEVICE_TEST.md`（12 項）。
+- 注意：API 30–34 真機驗證尚未完成，Android 11 上客體運行仍未宣稱可用；待真機回報後寫入相容性矩陣。
+
+---
+
 ## [1.4.0a] - 2026-12-31
 
 ### Android 11 支援（進行中，第一個里程碑）

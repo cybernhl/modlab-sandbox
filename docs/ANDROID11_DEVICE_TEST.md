@@ -6,7 +6,7 @@
 ## 準備
 
 - 裝置：Android 11（API 30）、arm64-v8a；記錄型號與系統版本號。
-- APK：GitHub Release `v1.4.0a`（或更新的字母版）內的 APK。
+- APK：GitHub Release `v1.4.0b`（或更新的字母版）內的 APK。
 - logcat：`adb logcat -c` 清空後開始測；失敗時存
   `adb logcat -d > modlab-api30-logcat.txt` 回傳，並註明失敗步驟與時間。
 
