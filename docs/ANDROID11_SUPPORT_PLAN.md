@@ -23,15 +23,15 @@
 
 ## 拆分步驟
 
-### Phase 0 — 基線與 CI（進行中）
+### Phase 0 — 基線與 CI（完成）
 - [x] 建立分支 `feat/android11-api30-support`（不直接動 main）
-- [ ] CI workflow 增加本分支 push 觸發 + workflow_dispatch
-- [ ] CI 結果（成功/失敗 + gradle log 尾段）自動回報到 `ci-status/android11` 分支
-- [ ] 本規劃文件入庫
+- [x] CI workflow 增加本分支 push 觸發 + workflow_dispatch
+- [x] CI 結果（成功/失敗 + gradle log 尾段）自動回報到 `ci-status/android11` 分支（2026-12-31 基線 CI success，run 52924985217）
+- [x] 本規劃文件入庫
 - 驗收：push 後 Actions 有跑、status 分支有結果、main 不受影響
 - 附帶：AGENTS.md「禁止 SDK_INT<35 分支」紅線需在 Phase 1 前修訂為「API 30+，版本分支集中在 compat 層」
 
-### Phase 1 — 建置打通（minSdk 30 能編譯）
+### Phase 1 — 建置打通（minSdk 30 能編譯，進行中）
 - `ProjectConfig.MIN_SDK 35 → 30`（compileSdk 37、targetSdk 35 先不動）
 - Manifest：新權限加 `android:maxSdkVersion` 或保留宣告（舊系統自動忽略未知權限，但 READ_MEDIA_* 等需對應舊權限 READ_EXTERNAL_STORAGE maxSdk 32）；foregroundServiceType 等屬性舊系統忽略但需確認 manifest merger 不報錯
 - 依賴 minSdk 地板檢查：Compose BOM 2026.12、Material3 1.5、core-ktx 1.15、activity 1.10、Room 2.8、Hilt 2.61、DataStore——若某依賴要求 >30，降版或加 `tools:overrideLibrary`（後者有 runtime 風險，優先降版）
