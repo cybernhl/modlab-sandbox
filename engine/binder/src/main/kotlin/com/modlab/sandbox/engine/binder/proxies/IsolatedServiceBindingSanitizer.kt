@@ -1,6 +1,5 @@
 package com.modlab.sandbox.engine.binder.proxies
 
-import android.app.BackgroundServiceStartNotAllowedException
 import android.content.Intent
 import java.lang.reflect.Method
 
@@ -12,6 +11,8 @@ internal object IsolatedServiceBindingSanitizer {
     private const val ISERVICE_CONNECTION_CLASS = "android.app.IServiceConnection"
     private const val INNER_CONNECTION_MARKER = "ServiceDispatcher\$InnerConnection"
     private const val MAX_CAUSE_UNWRAP_DEPTH = 6
+    private const val BACKGROUND_START_EXCEPTION_CLASS =
+        "android.app.BackgroundServiceStartNotAllowedException"
 
     fun clearInstanceNameForVirtualStub(method: Method, args: Array<Any?>): Boolean {
         val instanceNameIndex = findInstanceNameIndex(method, args)
@@ -24,11 +25,12 @@ internal object IsolatedServiceBindingSanitizer {
         }
     }
 
-    fun unwrapBackgroundStartException(error: Throwable): BackgroundServiceStartNotAllowedException? {
+    fun unwrapBackgroundStartException(error: Throwable): Throwable? {
+        // BackgroundServiceStartNotAllowedException exists only on API 31+; match by name.
         var current: Throwable? = error
         var depth = 0
         while (current != null && depth < MAX_CAUSE_UNWRAP_DEPTH) {
-            if (current is BackgroundServiceStartNotAllowedException) return current
+            if (current.javaClass.name == BACKGROUND_START_EXCEPTION_CLASS) return current
             current = current.cause
             depth++
         }

@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if ! ./gradlew spotlessCheck verifyAll --no-daemon 2>&1 | tee /tmp/gradle-verify.log; then
+          if ! ./gradlew spotlessCheck verifyAll --continue --no-daemon 2>&1 | tee /tmp/gradle-verify.log; then
             python3 - <<'PY'
           import re
           from pathlib import Path
