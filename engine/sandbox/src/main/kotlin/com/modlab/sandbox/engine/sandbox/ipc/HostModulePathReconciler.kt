@@ -2,6 +2,7 @@ package com.modlab.sandbox.engine.sandbox.ipc
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
 import com.modlab.sandbox.core.error.AppResult
@@ -12,7 +13,6 @@ import com.modlab.sandbox.engine.sandbox.persistence.SandboxPersistenceAdapter
 import com.modlab.sandbox.engine.xposed.AndroidHostPackageProvider
 import com.modlab.sandbox.engine.xposed.XposedModuleMetadataParser
 import java.io.File
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Live host-side PackageManager snapshot for a single Xposed module inspected before guest launch.

@@ -4,13 +4,13 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
 import com.modlab.sandbox.core.error.runCatchingResult
 import com.modlab.sandbox.core.model.HostInstalledApp
 import java.io.File
 import java.util.zip.ZipFile
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Raw host package descriptor decoupled from Android [PackageManager] for pure JVM unit testing.

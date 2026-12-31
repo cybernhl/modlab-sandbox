@@ -4,11 +4,11 @@ import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
+import android.os.Build
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualComponentKind
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualComponentRecord
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualIntentFilter
 import com.modlab.sandbox.engine.sandbox.process.ProcessSlotPool
-import android.os.Build
 
 /**
  * Dynamically registers a virtual app's static manifest `<receiver>` declarations inside its

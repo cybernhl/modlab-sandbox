@@ -3,6 +3,7 @@ package com.modlab.sandbox.engine.xposed
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
 import com.modlab.sandbox.core.model.ModuleDiscoveryFailure
@@ -12,7 +13,6 @@ import com.modlab.sandbox.core.model.ModuleSource
 import com.modlab.sandbox.core.model.VirtualApp
 import com.modlab.sandbox.core.model.XposedModule
 import java.io.File
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 data class HostModuleDiscoveryReport(
     val discovered: List<DiscoveredXposedModule>,

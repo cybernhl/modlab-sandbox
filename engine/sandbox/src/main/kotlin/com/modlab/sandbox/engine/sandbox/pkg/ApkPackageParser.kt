@@ -9,13 +9,13 @@ import android.content.pm.ProviderInfo
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.os.Bundle
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
 import com.modlab.sandbox.core.error.runCatchingResult
 import com.modlab.sandbox.core.model.VirtualApp
 import com.modlab.sandbox.engine.sandbox.path.SandboxPathLayout
 import java.io.File
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Parses base and split APK metadata into [VirtualPackageRecord] using Android 15+ APIs.

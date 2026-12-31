@@ -2,6 +2,7 @@ package com.modlab.sandbox
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import com.modlab.sandbox.core.common.HiddenApiBridge
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.error.AppResult
@@ -13,7 +14,6 @@ import com.modlab.sandbox.engine.sandbox.ipc.SandboxHostIpcBridge
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
-import android.os.Build
 
 /**
  * Pure testable router separating Host UI process initialization from `:p0`..`:p15` guest slot

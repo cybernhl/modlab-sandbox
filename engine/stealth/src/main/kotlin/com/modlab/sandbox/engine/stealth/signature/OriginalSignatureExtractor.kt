@@ -3,6 +3,7 @@ package com.modlab.sandbox.engine.stealth.signature
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.error.AppError
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
@@ -17,7 +18,6 @@ import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Extracts original APK signing certificate chains into a pure-JVM [PackageSignatureSnapshot].

@@ -3,6 +3,7 @@ package com.modlab.sandbox.engine.sandbox.bootstrap
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
 import com.modlab.sandbox.core.error.AppResult
@@ -13,7 +14,6 @@ import com.modlab.sandbox.engine.xposed.DiscoveredXposedModule
 import com.modlab.sandbox.engine.xposed.ModuleRemoteStorage
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Resolves full [ApplicationInfo], `librarySearchPath`, extracted local module native libraries,

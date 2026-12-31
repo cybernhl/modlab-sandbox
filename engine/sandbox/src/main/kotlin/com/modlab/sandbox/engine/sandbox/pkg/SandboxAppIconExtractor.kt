@@ -6,12 +6,12 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.common.icon.SandboxIconMemoryCache
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Abstraction for extracting and caching a guest APK's launcher icon to disk so installers and

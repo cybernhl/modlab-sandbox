@@ -5,12 +5,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.engine.sandbox.bootstrap.XposedServiceHandshakeInjector
 import io.github.libxposed.service.IXposedService
-import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Host-process client that delivers ModLab's [IXposedService] API 102 binder directly to a
