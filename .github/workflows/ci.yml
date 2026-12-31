@@ -2,9 +2,13 @@ name: ModLab Sandbox CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/android11-*"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -93,7 +97,10 @@ jobs:
           fi
 
       - name: Assemble R8 releaseVerify APK
-        run: ./gradlew :app:assembleReleaseVerify --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleReleaseVerify --no-daemon 2>&1 | tee /tmp/gradle-assemble.log
 
       - name: Verify 16KB (0x4000) ELF Alignment & Zero libbytehook.so
         run: python3 scripts/verify_16kb_apk.py app/build/outputs/apk/releaseVerify/app-releaseVerify.apk
@@ -104,3 +111,28 @@ jobs:
           name: modlab-sandbox-releaseVerify-apk
           path: app/build/outputs/apk/releaseVerify/app-releaseVerify.apk
           retention-days: 14
+
+      - name: Report CI status to ci-status branch
+        if: always() && github.ref == 'refs/heads/feat/android11-api30-support'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p /tmp/ci-status && cd /tmp/ci-status
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "status: $JOB_STATUS"
+            echo "run_id: $GITHUB_RUN_ID"
+            date -u +"time: %Y-%m-%dT%H:%M:%SZ"
+            echo "--- gradle-verify tail ---"
+            tail -n 300 /tmp/gradle-verify.log 2>/dev/null || echo "(no verify log)"
+            echo "--- gradle-assemble tail ---"
+            tail -n 200 /tmp/gradle-assemble.log 2>/dev/null || echo "(no assemble log)"
+          } > status.txt
+          git init -q -b ci-status/android11
+          git config user.name "modlab-ci"
+          git config user.email "ci@modlab.local"
+          git add status.txt
+          git commit -qm "ci: $JOB_STATUS $GITHUB_SHA"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-status/android11
