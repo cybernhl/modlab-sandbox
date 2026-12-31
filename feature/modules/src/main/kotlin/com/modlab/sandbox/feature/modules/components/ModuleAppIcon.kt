@@ -35,9 +35,9 @@ import com.modlab.sandbox.core.model.IconBadgePolicy
 import com.modlab.sandbox.core.model.ModuleSource
 import com.modlab.sandbox.core.model.VirtualApp
 import com.modlab.sandbox.core.model.XposedModule
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val ENABLED_ICON_CORNER_PERCENT = 50
 private const val DISABLED_ICON_CORNER_PERCENT = 26
