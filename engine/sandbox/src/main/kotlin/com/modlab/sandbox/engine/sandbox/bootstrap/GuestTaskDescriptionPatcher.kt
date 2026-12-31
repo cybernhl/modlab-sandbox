@@ -5,11 +5,11 @@ import android.app.ActivityManager
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewTreeObserver
-import android.os.Build
 import com.modlab.sandbox.core.common.icon.SandboxIconBadgeRenderer
 import com.modlab.sandbox.core.common.icon.SandboxIconMemoryCache
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
