@@ -45,6 +45,16 @@ data class XposedLogDiagnosticDto(
 )
 
 @Serializable
+data class BinderServiceDiagnosticDto(
+    val serviceName: String,
+    val state: String,
+    val invocationCount: Long,
+    val errorCount: Long,
+    val lastErrorCode: String? = null,
+    val lastErrorMessage: String? = null,
+)
+
+@Serializable
 data class BinderDiagnosticDto(
     val totalCount: Int,
     val installedCount: Int,
@@ -52,6 +62,9 @@ data class BinderDiagnosticDto(
     val failedCount: Int,
     val totalInvocations: Long,
     val totalErrors: Long,
+    // Per-proxy states (Phase 5 device matrix): counts alone cannot show which
+    // service degraded/failed on a given API level (e.g. locale on API 30-32).
+    val services: List<BinderServiceDiagnosticDto> = emptyList(),
 )
 
 @Serializable
@@ -80,6 +93,10 @@ data class SandboxDiagnosticReportDto(
     val frameworkVersion: String = ModLabVersion.VERSION_NAME,
     val frameworkVersionCode: Long = ModLabVersion.VERSION_CODE,
     val generatedAtMs: Long,
+    // Device Android version so a returned report maps to a compatibility
+    // matrix row (API 30-34 verification); defaults keep old JSON decodable.
+    val androidSdkInt: Int = 0,
+    val androidRelease: String = "",
     val isHiddenApiExempted: Boolean,
     val nativeIoBackend: String = ModLabEngineDiagnosticsProvider.DEFAULT_NATIVE_IO_BACKEND,
     val xposedLazySkipped: Boolean = false,
@@ -134,6 +151,16 @@ internal fun BinderHealthSnapshot?.toDiagnosticDto(): BinderDiagnosticDto = Bind
     failedCount = this?.failedCount ?: 0,
     totalInvocations = this?.totalInvocations ?: 0L,
     totalErrors = this?.totalErrors ?: 0L,
+    services = this?.services.orEmpty().map { service ->
+        BinderServiceDiagnosticDto(
+            serviceName = service.serviceName,
+            state = service.state.name,
+            invocationCount = service.invocationCount,
+            errorCount = service.errorCount,
+            lastErrorCode = service.lastError?.code,
+            lastErrorMessage = service.lastError?.message,
+        )
+    },
 )
 
 internal fun ProcessSlotSnapshot.toDiagnosticDto(): SlotDiagnosticDto = SlotDiagnosticDto(

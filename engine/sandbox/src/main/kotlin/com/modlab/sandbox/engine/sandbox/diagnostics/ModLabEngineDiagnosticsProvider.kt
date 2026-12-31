@@ -1,5 +1,6 @@
 package com.modlab.sandbox.engine.sandbox.diagnostics
 
+import android.os.Build
 import android.system.Os
 import android.system.OsConstants
 import com.modlab.sandbox.core.error.AppError
@@ -101,6 +102,8 @@ class ModLabEngineDiagnosticsProvider(
     private val crashAndLaunchRecorder: GuestCrashAndLaunchLogRecorder? = null,
     private val runtimeLogCollector: RuntimeLogCollector? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
+    private val androidReleaseProvider: () -> String = { Build.VERSION.RELEASE.orEmpty() },
 ) : EngineDiagnosticsProvider,
     BootstrapTelemetrySink {
     @Inject
@@ -314,6 +317,8 @@ class ModLabEngineDiagnosticsProvider(
         return SandboxDiagnosticReportDto(
             schemaVersion = SCHEMA_VERSION,
             generatedAtMs = clock(),
+            androidSdkInt = sdkIntProvider(),
+            androidRelease = androidReleaseProvider(),
             isHiddenApiExempted = hiddenApiExempted,
             nativeIoBackend = resolvedBackend,
             xposedLazySkipped = xposedLazySkipped,

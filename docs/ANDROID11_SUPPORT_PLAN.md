@@ -74,7 +74,8 @@
 ### Phase 5 — 驗證矩陣
 - GitHub Actions：compile + lint + JVM 單元測試（每 push）
 - Runtime 限制：Actions 的 Android emulator 是 x86_64，本專案純 arm64-v8a，native 層無法在 CI emulator 驗證；runtime 驗證需 arm64 真機/模擬器（Android 11、12/13、14、15+ 各一）
-- Smoke 清單：安裝啟動、guest-demo 客體啟動、IO 隔離、xposed-demo 模組 Hook、多開分身、通知、檔案選擇（SAF）；Sit 真機清單已備妥於 `docs/ANDROID11_DEVICE_TEST.md`（12 項，含 logcat 回報格式），待 Sit 以 v1.4.0a 實測回報
+- [x] 診斷匯出補齊真機矩陣所需欄位：`androidSdkInt`/`androidRelease` + `binder.services` 逐 proxy 狀態與最後錯誤（先前只有計數，無法分辨哪個 proxy 在 API 30 降級/失敗）；有單元測試
+- Smoke 清單：安裝啟動、guest-demo 客體啟動、IO 隔離、xposed-demo 模組 Hook、多開分身、通知、檔案選擇（SAF）；Sit 真機清單已備妥於 `docs/ANDROID11_DEVICE_TEST.md`（12 項，含 logcat 回報格式），待 Sit 以 v1.4.0c（或更新字母版）實測回報
 - 驗收：矩陣表逐格 PASS/已知降級，寫入 docs/COMPATIBILITY_REPORT.md
 
 ### Phase 6 — 文件與發布（部分完成 2026-12-31）

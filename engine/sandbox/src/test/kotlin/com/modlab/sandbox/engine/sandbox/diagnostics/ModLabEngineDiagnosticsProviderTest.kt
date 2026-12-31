@@ -2,10 +2,13 @@ package com.modlab.sandbox.engine.sandbox.diagnostics
 
 import app.cash.turbine.test
 import com.modlab.sandbox.core.error.AppResult
+import com.modlab.sandbox.core.error.EngineError
 import com.modlab.sandbox.core.model.XposedLogEntry
 import com.modlab.sandbox.core.model.XposedLogLevel
 import com.modlab.sandbox.engine.binder.BinderHealthSnapshot
 import com.modlab.sandbox.engine.binder.BinderInstallReport
+import com.modlab.sandbox.engine.binder.BinderProxyState
+import com.modlab.sandbox.engine.binder.ServiceProxySnapshot
 import com.modlab.sandbox.engine.nativeio.IoRuleSnapshot
 import com.modlab.sandbox.engine.nativeio.NativeIoStatus
 import com.modlab.sandbox.engine.sandbox.bootstrap.NativeIoEngineClient
@@ -136,6 +139,60 @@ class ModLabEngineDiagnosticsProviderTest {
         assertEquals(1, decoded.activeSlotCount)
         assertEquals("com.example.active", decoded.activeSlots.single().packageName)
         assertEquals(8842, decoded.activeSlots.single().pid)
+    }
+
+    @Test
+    fun `exportDiagnosticJson includes android version and per-service binder states`() = runTest {
+        val provider = ModLabEngineDiagnosticsProvider(
+            slotPool = ProcessSlotPool(),
+            clock = { 1_777_000_000_456L },
+            sdkIntProvider = { 30 },
+            androidReleaseProvider = { "11" },
+        )
+        provider.onBinderProxiesInstalled(
+            BinderInstallReport(
+                results = emptyMap(),
+                healthSnapshot = BinderHealthSnapshot(
+                    totalCount = 2,
+                    installedCount = 1,
+                    degradedCount = 1,
+                    failedCount = 0,
+                    totalInvocations = 7L,
+                    totalErrors = 1L,
+                    services = listOf(
+                        ServiceProxySnapshot(
+                            serviceName = "activity",
+                            state = BinderProxyState.INSTALLED,
+                            invocationCount = 7L,
+                            errorCount = 0L,
+                        ),
+                        ServiceProxySnapshot(
+                            serviceName = "locale",
+                            state = BinderProxyState.DEGRADED,
+                            invocationCount = 0L,
+                            errorCount = 1L,
+                            lastError = EngineError.Binder(
+                                serviceName = "locale",
+                                methodName = "install",
+                                code = "ENG_BINDER_SERVICE_MISSING",
+                                message = "Service 'locale' requires API 33+ (device API 30)",
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val rawJson = assertInstanceOf(AppResult.Success::class.java, provider.exportDiagnosticJson()).data as String
+        val decoded = json.decodeFromString<SandboxDiagnosticReportDto>(rawJson)
+
+        assertEquals(30, decoded.androidSdkInt)
+        assertEquals("11", decoded.androidRelease)
+        assertEquals(listOf("activity", "locale"), decoded.binder.services.map { it.serviceName })
+        assertEquals("INSTALLED", decoded.binder.services[0].state)
+        assertEquals("DEGRADED", decoded.binder.services[1].state)
+        assertEquals("ENG_BINDER_SERVICE_MISSING", decoded.binder.services[1].lastErrorCode)
+        assertTrue(decoded.binder.services[1].lastErrorMessage.orEmpty().contains("API 33+"))
     }
 
     @Test
