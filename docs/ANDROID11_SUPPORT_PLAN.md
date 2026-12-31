@@ -60,23 +60,26 @@
 - 客體啟動管線（engine/sandbox bootstrap）在 API 30 的行為差異：scoped storage（30 強制）、package visibility（30）、exported 強制（31 target）、exact alarm（31）、前景服務限制（31/34）
 - 驗收：每個 proxy 有簽名矩陣表（30/31/33/35）與對應單元測試；無法適配的服務在舊系統明確降級並記錄
 
-### Phase 4 — Native 層
-- LSPLT PLT hook 在 API 30 linker 的驗證（DT_ANDROID_RELA/APS2 解碼、dlopen 命名空間限制）
-- ARM64 PAC 相關代碼（xpaclri）在無 PAC 裝置的守衛
-- seccomp-bpf + SIGSYS 在舊核心的可用性（維持預設關閉）
-- LSPlant 6.4 / ShadowHook 2.0.1 / xDL 對 API 30 ART 的支援確認（上游宣稱支援舊版，需實測）
-- 16KB 對齊保留（對舊系統無害）；extractNativeLibs 行為確認
-- 驗收：API 30 裝置上 libmodlab_io / libmodlab_xposed 載入成功、IO 重定向生效
+### Phase 4 — Native 層（靜態稽核完成 2026-12-31；真機驗證併入 Phase 5）
+- [x] Native 編譯平台：CMake 未指定 `ANDROID_PLATFORM`，AGP 預設以 minSdk（30）為 native 平台，`.so` 不會連結 API >30 的 libc 符號
+- [x] 動態解析符號皆有 nullptr 降級：`dl_iterate_phdr`/`dladdr`/`android_create_namespace`（24+）/`syscall` 走 dlsym + fallback；ART sigchain `AddSpecialSignalHandlerFn` 缺失時退回 `sigaction`
+- [x] ARM64 PAC：`xpaclri`（`hint #7`）屬 HINT 空間指令，無 PAC 的 CPU 上為 NOP，無需額外守衛（dlopen_plt_monitor / native_crash_dump）
+- [x] seccomp-bpf + SIGSYS 維持預設關閉、opt-in 才安裝（SeccompBootstrapStepTest 覆蓋）
+- [x] 16KB 對齊保留（對舊系統無害）；manifest 未設 extractNativeLibs、未啟用 useLegacyPackaging，AGP 預設直接自 APK 載入 `.so`
+- [ ] LSPLT PLT hook 在 API 30 linker 的實測（DT_ANDROID_RELA/APS2 解碼、dlopen 命名空間限制）
+- [ ] LSPlant 6.4 / ShadowHook 2.0.1 / xDL 對 API 30 ART 的實測（上游宣稱支援舊版）
+- 驗收：API 30 裝置上 libmodlab_io / libmodlab_xposed 載入成功、IO 重定向生效（待真機）
 
 ### Phase 5 — 驗證矩陣
 - GitHub Actions：compile + lint + JVM 單元測試（每 push）
 - Runtime 限制：Actions 的 Android emulator 是 x86_64，本專案純 arm64-v8a，native 層無法在 CI emulator 驗證；runtime 驗證需 arm64 真機/模擬器（Android 11、12/13、14、15+ 各一）
-- Smoke 清單：安裝啟動、guest-demo 客體啟動、IO 隔離、xposed-demo 模組 Hook、多開分身、通知、檔案選擇（SAF）
+- Smoke 清單：安裝啟動、guest-demo 客體啟動、IO 隔離、xposed-demo 模組 Hook、多開分身、通知、檔案選擇（SAF）；Sit 真機清單已備妥於 `docs/ANDROID11_DEVICE_TEST.md`（12 項，含 logcat 回報格式），待 Sit 以 v1.4.0a 實測回報
 - 驗收：矩陣表逐格 PASS/已知降級，寫入 docs/COMPATIBILITY_REPORT.md
 
-### Phase 6 — 文件與發布
-- README 支援範圍改為 Android 11–17+、AGENTS.md 紅線修訂、CHANGELOG、版本號
-- 已知降級清單（舊系統上不可用/降級的功能）明列，不假裝全對等
+### Phase 6 — 文件與發布（部分完成 2026-12-31）
+- [x] README 支援範圍改為 Android 11–17+（含「API 30–34 真機驗證進行中」誠實註記）；AGENTS.md 紅線已於 Phase 1 修訂；CHANGELOG 已有 v1.4.0a 段落
+- [x] 已知降級清單明列於 README 能力邊界（LocaleManager 33+ 跳過、Dynamic Color 31+、通知/媒體/藍牙舊權限路徑、客體 minSdk 限制）
+- [ ] 真機驗證結果寫入 COMPATIBILITY_REPORT 的 API 30–34 矩陣（待 Phase 5 回報）
 
 ## 風險與取捨
 - 客體 app 若 minSdk >30，在 Android 11 宿主上仍無法運行（宿主適配救不了客體本身）

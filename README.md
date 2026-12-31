@@ -4,9 +4,11 @@
 
 # ModLab Sandbox
 
-面向 **Android 15–17+ (`arm64-v8a`)** 的无 Root 应用虚拟容器与现代 Xposed（**LSPlant + ShadowHook + `libxposed API 102` + `libxposed-service`**）运行时引擎。
+面向 **Android 11–17+（API 30–37，`arm64-v8a`）** 的无 Root 应用虚拟容器与现代 Xposed（**LSPlant + ShadowHook + `libxposed API 102` + `libxposed-service`**）运行时引擎。
 
-> **设计目标**：零历史 Android 5–14 兼容包袱、严格单向分层架构、100% 16KB 页对齐、高可维护性与多 Coding Agents 并行友好。
+> **设计目标**：严格单向分层架构、100% 16KB 页对齐、高可维护性与多 Coding Agents 并行友好。
+>
+> **Android 11 支援狀態（`feat/android11-api30-support` 分支）**：`minSdk` 已降至 30，CI 全量驗證（lint NewApi 零錯誤、單元測試、releaseVerify）通過，里程碑 APK 以 `v1.4.0a`、`v1.4.0b`… 發布。API 30–34 的真機運行驗證進行中，未完成前不宣稱客體在舊系統全對等可用；已知降級與進度見 `docs/ANDROID11_SUPPORT_PLAN.md`、`docs/BINDER_API_MATRIX.md`。
 
 ---
 
@@ -14,7 +16,7 @@
 
 | 维度                        | 当前实现（`v1.4.0`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | :-------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **系统基线**          | `minSdk = 35`、`compileSdk = 37`、`targetSdk = 35`、纯 `arm64-v8a`、**全部 `.so` 100% 16KB (`0x4000`) 页对齐**                                                                                                                                                                                                                                                                                                                                                                                            |
+| **系统基线**          | `minSdk = 30`、`compileSdk = 37`、`targetSdk = 35`、纯 `arm64-v8a`、**全部 `.so` 100% 16KB (`0x4000`) 页对齐**                                                                                                                                                                                                                                                                                                                                                                                            |
 | **Native IO 隔离**    | C++20 `PltHookBackend` 抽象，默认静态自研 **`LSPLT`**（**0 `libbytehook.so`**，34 POSIX 符号 + `DT_ANDROID_RELA` `APS2` 解码 + `dlopen` 虚拟路径重定向 + 可选 PLT `dl_iterate_phdr`/`dladdr` 虚拟化 + 跨检测面统一可见代码路径 + 无锁 `proc_vfd_table`（`thread-self`/`task/<tid>`/`mounts`/`map_files` 一致性与零页洞 `maps` 规范化），ARM64 PAC 适配，保留 `-Pmodlab.pltBackend=BYTEHOOK` 回退）；支持按应用开启 **ARM64 `seccomp-bpf + SIGSYS`** 裸系统调用拦截器（支持非自有 syscall `SIGSYS` 交棒，默认关闭） |
 | **ART Hook / Xposed** | **`lsplant-standalone:6.4-afa9007`** + **`ShadowHook`** + `.gnu_debugdata` MiniDebugInfo 符号索引 + **`libxposed API 102`**；支持无命中模块按需懒跳过（零 Hook 库内存痕迹）                                                                                                                                                                                                                                                                                                                       |
 | **模块生态桥接**      | 原生 **`libxposed-service` (`IXposedService` API 102)** 自动握手、跨进程原子 `RemotePreferences`、实时模块日志回流、宿主机模块默认零副本直连 + 单模块按需「沙盒同 UID 托管 / `PROP_CAP_SYSTEM` 能力兼容」、本地模块 Manifest 静态分流、`com.modlab.sandbox:hook-dsl:1.4.0` Maven 发布与 `samples/module-template` 外部模板 |
@@ -55,7 +57,7 @@ modlab-sandbox/
 
 - **JDK**: 21（推荐 Temurin 21）
 - **Android SDK / NDK**: `compileSdk = 37`（或本地最新 API 35+）、Android NDK r26+ / r29（支持 16KB 页对齐链接）
-- **测试设备**: Android 15–17 (`arm64-v8a`) 真机或模拟器
+- **测试设备**: Android 11–17 (`arm64-v8a`) 真机或模拟器（API 30–34 真機驗證進行中）
 
 ```bash
 # 1. 代码格式化 + 全量质量门禁（Spotless + Detekt + Lint + 全部 JVM 单元测试）
@@ -112,4 +114,4 @@ MODLAB_SIGNING_KEY_PASSWORD=your_key_password
 
 1. **强加固壳的多维反容器检测**：虽已提供可选按应用开启的 **ARM64 `seccomp-bpf + SIGSYS`** 裸系统调用拦截器（成功覆盖绕过 `libc` 的 `openat`/`readlinkat`/`stat` 等 `/proc` 与路径检测，实测通过 `Native Test++` 的 `CompareTextSection` 与 `AntiDebug` 路径核验），但部分强加固壳（如易盾 `libnesec.so`）仍结合 `dl_iterate_phdr` 内存 `solist`、SELinux 上下文与多维非 syscall 校验执行主动退出（`_exit(28)`）；容器在连续退出时由 `CrashLoopCircuitBreaker` 安全熔断，不做特定加固壳的脆弱硬编码对抗。
 2. **硬件级密钥与强身份校验**：受 Android 硬件 Keystore/TEE 绑定保护的登录态在备份恢复后可能需要重新登录；依赖系统特权签名或 GMS 硬件完整性证明（Play Integrity Strong）的场景受无 Root 沙盒模型天然限制。
-3. **仅支持 64 位 Android 15+**：不支持 32 位（`armeabi-v7a`）纯原生 APK 与 Android 14 及以下系统。
+3. **仅支持 64 位 Android 11+**：不支持 32 位（`armeabi-v7a`）纯原生 APK 与 Android 10 及以下系统。API 30–32 無 per-app locales（LocaleManager 33+，明確降級跳過）、無 Dynamic Color（31+）、通知權限流程與媒體權限走舊路徑；客體 app 本身 `minSdk` 高於宿主系統時仍無法運行。
