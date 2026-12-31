@@ -49,7 +49,10 @@
 - SplashScreen、預測性返回等 UI 行為在舊系統降級不崩潰
 - 驗收：lint NewApi 零錯誤（無 baseline）、單元測試補 compat 分支
 
-### Phase 3 — Binder proxy / 隱藏 API 簽名適配（最重）
+### Phase 3 — Binder proxy / 隱藏 API 簽名適配（進行中）
+- [x] API 門檻降級機制：`AbstractBinderProxy.minApiLevel`，低於門檻回 Degraded 跳過安裝（locale 33+ 為首例）；邊界邏輯抽 `isBelowMinApiLevel()` 並補 JVM 單元測試
+- [x] 簽名矩陣文件 `docs/BINDER_API_MATRIX.md`：23 個 proxy 服務存在版本、minApiLevel、降級方式、待真機清單（Stub 生成為 runtime 反射，AIDL 簽名自動跟隨裝置）
+- [ ] 真機逐 proxy 安裝狀態與反射欄位缺失降級驗證（併入 Phase 5，需 Sit 的 Android 11 arm64 裝置）
 逐服務核對 API 30 / 31 / 33 / 35 的 AIDL 簽名與隱藏欄位，差異收斂到簽名適配層：
 - ActivityManager / ActivityTaskManager、PackageManager（PackageParser→ParsingPackageUtils 在 31 的分界）、NotificationManager、JobScheduler、UriGrantsManager、AppOpsManager、StorageManager、WindowManager、InputMethodManager、Clipboard、ContentProvider transport、PermissionManager、UserManager、ShortcutManager、AlarmManager、Connectivity/Wifi、Autofill、AppWidget、LocaleManager（33 才有）
 - ActivityThread / LoadedApk / ContextImpl 欄位差異（mAttributionSource 31+、mOpPackageName 等）

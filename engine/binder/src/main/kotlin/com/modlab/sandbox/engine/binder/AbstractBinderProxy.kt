@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Base class for version-resilient JDK dynamic Binder proxies targeting Android 15-17+.
+ * Base class for version-resilient JDK dynamic Binder proxies targeting Android 11-17+.
  *
  * Subclasses declare [serviceName] (and [stubClassName] for standard `ServiceManager` services)
  * and register type-based [MethodInterceptor]s without hardcoding parameter indices.
@@ -68,8 +68,7 @@ abstract class AbstractBinderProxy(
      * Installs this proxy into `ServiceManager.sCache` (or a service-specific hook point).
      */
     open fun install(): BinderHookResult {
-        // SDK_INT is 0 in JVM unit tests, where install paths run against fakes.
-        if (Build.VERSION.SDK_INT in 1 until minApiLevel) {
+        if (isBelowMinApiLevel(Build.VERSION.SDK_INT, minApiLevel)) {
             return markDegraded(
                 binderContext.reportError(
                     serviceName = serviceName,
@@ -308,6 +307,13 @@ abstract class AbstractBinderProxy(
         else -> null
     }
 }
+
+/**
+ * True when [sdkInt] is a real device API level below a proxy's [minApiLevel].
+ * `SDK_INT` is 0 in JVM unit tests, where install paths run against fakes and
+ * must not be treated as an old device.
+ */
+internal fun isBelowMinApiLevel(sdkInt: Int, minApiLevel: Int): Boolean = sdkInt in 1 until minApiLevel
 
 internal fun defaultValueForType(returnType: Class<*>): Any? = when (returnType) {
     Boolean::class.javaPrimitiveType -> false
