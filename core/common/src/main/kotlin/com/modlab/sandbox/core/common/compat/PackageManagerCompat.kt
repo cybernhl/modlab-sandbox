@@ -1,5 +1,6 @@
 package com.modlab.sandbox.core.common.compat
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -12,6 +13,8 @@ import android.os.Build
  * On API 30-32 the legacy int-flag overloads are used instead.
  * Version branching for PackageManager lives here only (see docs/ANDROID11_SUPPORT_PLAN.md).
  */
+// SDK_INT == 0 (JVM unit tests) takes the API 33+ path against fakes; real devices are guarded.
+@SuppressLint("NewApi")
 @Suppress("DEPRECATION")
 object PackageManagerCompat {
 

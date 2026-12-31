@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
 import com.modlab.sandbox.engine.sandbox.path.SandboxPathLayout
@@ -208,7 +209,12 @@ internal class GuestPackageInstallInterceptor(
             }
             if (intent.action == Intent.ACTION_CHOOSER) {
                 val inner = runCatching {
-                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
+                    }
                 }.getOrNull()
                 if (inner != null &&
                     isDirectPackageInstallIntent(inner, null, isExcludedComponent, contentTypeResolver)
