@@ -285,6 +285,31 @@ class CoreSystemServiceProxiesTest {
     }
 
     @Test
+    fun `Storage proxy never returns empty volume list`() {
+        // Environment.getExternalStorageDirectory() indexes getExternalDirs()[0]; an empty
+        // getVolumeList result crashes guests on Android 11 (observed Redmi K20 Pro API 30).
+        val target = object : FakeSecurityServices {
+            override fun checkPermission(perm: String, pkg: String, deviceId: Int): Int = 0
+            override fun checkOperation(op: Int, uid: Int, pkg: String): Int = 0
+            override fun finishOperation(op: Int, uid: Int, pkg: String) = Unit
+            override fun getVolumeList(uid: Int, pkg: String, flags: Int): Array<StorageVolume> = emptyArray()
+            override fun mkdirs(pkg: String, path: String): Int = 0
+            override fun registerContentObserver(pkg: String, notifyForDescendants: Boolean) = Unit
+            override fun enqueueNotificationWithTag(pkg: String, tag: String?, id: Int): String = "notif:$pkg"
+            override fun schedule(jobInfo: JobInfo, pkg: String): Int = 0
+            override fun getUsers(excludeDying: Boolean): List<String> = emptyList()
+            override fun getApplicationRestrictions(pkg: String): String = "restrict:$pkg"
+            override fun getActiveNetwork(pkg: String): Any? = null
+            override fun registerNetworkCallback(pkg: String): String = "netcb:$pkg"
+        }
+        val storage = (StorageManagerProxy(context).createProxyForTarget(target) as AppResult.Success)
+            .data as FakeSecurityServices
+
+        assertEquals(1, storage.getVolumeList(0, GUEST_PKG, 0).size)
+        assertEquals("/storage/emulated/0", PrimaryStorageVolumeFactory.primaryPath(0))
+    }
+
+    @Test
     fun `Notification JobScheduler User and Connectivity proxies rewrite packages and degrade safely`() {
         val rawJob = mockk<JobInfo>()
         val mappedJob = mockk<JobInfo>()
