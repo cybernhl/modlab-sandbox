@@ -183,8 +183,19 @@ class PackageManagerProxy(
     }
 
     private fun interceptPackageUid(invocation: InvocationContext): Any? {
-        val delegate = virtualPackageDelegate
         val queriedPackage = invocation.firstArgOfType(String::class.java)
+        // Framework identity paths (e.g. StorageManager.getVolumeList on API 30) resolve
+        // currentOpPackageName -> getPackageUid and treat uid<=0 as "no storage volumes",
+        // which then crashes Environment.getExternalStorageDirectory() on [0]. The guest
+        // slot runs under the host UID, so host/guest package queries must answer hostUid
+        // directly, ahead of stealth hiding or virtual-record resolution.
+        if (binderContext.hostUid > 0 &&
+            (queriedPackage == binderContext.hostPackageName ||
+                queriedPackage == binderContext.guestPackageName)
+        ) {
+            return binderContext.hostUid
+        }
+        val delegate = virtualPackageDelegate
         val virtualUid = if (delegate != null && queriedPackage != null) {
             if (delegate.isHiddenPackage(queriedPackage)) -1 else delegate.resolvePackageUid(queriedPackage)
         } else {

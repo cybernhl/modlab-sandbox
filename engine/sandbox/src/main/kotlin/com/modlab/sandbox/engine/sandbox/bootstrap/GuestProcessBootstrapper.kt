@@ -269,6 +269,13 @@ class GuestProcessBootstrapper(
                 event = "BOOTSTRAP_DONE",
                 detail = formatBootstrapDoneDetail(ioStatus, binderReport, xposedReport),
             )
+            recorder.recordLaunchEvent(
+                packageName = pkg.packageName,
+                userId = pkg.userId,
+                slotIndex = request.slotIndex,
+                event = "STORAGE_IDENTITY",
+                detail = storageIdentityDetail(environment),
+            )
         }
         val report = GuestBootstrapReport(
             packageName = pkg.packageName,
@@ -285,6 +292,34 @@ class GuestProcessBootstrapper(
         )
         StubRuntimeHooks.jobDispatcher = VirtualJobDispatcher(report = report, logger = logger)
         return report
+    }
+
+    /**
+     * Diagnostic for the API 30 `Environment.getExternalStorageDirectory()` crash: records what
+     * the framework identity path actually sees inside the guest slot (op package, its UID,
+     * volume count) so a device report shows which link returns empty/<=0.
+     */
+    private fun storageIdentityDetail(environment: GuestEnvironment): String {
+        val opPackage = runCatching {
+            val threadClass = Class.forName("android.app.ActivityThread")
+            threadClass.getMethod("currentOpPackageName").invoke(null) as? String
+        }.getOrNull()
+        val opUid = opPackage?.let { pkgName ->
+            runCatching {
+                environment.guestContext.packageManager.getPackageUid(pkgName, 0)
+            }.getOrNull()
+        }
+        val volumeCount = runCatching {
+            val storageClass = Class.forName("android.os.storage.StorageManager")
+            val volumes = storageClass
+                .getMethod("getVolumeList", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                .invoke(null, 0, 0) as? Array<*>
+            volumes?.size
+        }.getOrNull()
+        val externalDir = runCatching {
+            android.os.Environment.getExternalStorageDirectory()?.absolutePath
+        }.getOrElse { "error:${it.javaClass.simpleName}" }
+        return "opPackage=$opPackage opUid=$opUid volumes=$volumeCount externalDir=$externalDir"
     }
 
     private fun logFailure(step: GuestBootstrapStep, request: GuestBootstrapRequest, failure: AppResult.Failure) {
