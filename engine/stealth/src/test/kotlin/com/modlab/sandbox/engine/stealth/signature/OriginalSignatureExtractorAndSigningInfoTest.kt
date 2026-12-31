@@ -194,6 +194,17 @@ class OriginalSignatureExtractorAndSigningInfoTest {
         assertNull((populatedResult as AppResult.Success).data)
     }
 
+    @Test
+    fun `SigningDetails candidates cover API 30 legacy nested class after modern name`() {
+        assertEquals(
+            listOf(
+                "android.content.pm.SigningDetails",
+                "android.content.pm.PackageParser\$SigningDetails",
+            ),
+            SigningInfoBuilder.SIGNING_DETAILS_CLASS_CANDIDATES,
+        )
+    }
+
     private fun createSyntheticApk(name: String, entries: Map<String, ByteArray>): File {
         val file = tempDir.resolve(name).toFile()
         ZipOutputStream(FileOutputStream(file)).use { zip ->

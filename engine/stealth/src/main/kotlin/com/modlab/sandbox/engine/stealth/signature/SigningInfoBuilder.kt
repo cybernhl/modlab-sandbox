@@ -64,16 +64,20 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
         currentSigners: Array<Signature>,
         pastSigners: Array<Signature>?,
     ): SigningInfo? {
-        val detailsClass = (reflector.findClass(SIGNING_DETAILS_CLASS) as? AppResult.Success)?.data
-        val details = detailsClass?.let { instantiateSigningDetails(it, currentSigners, pastSigners) }
-        val infoCtor = if (detailsClass != null && details != null) {
-            (reflector.findConstructor(SigningInfo::class.java, detailsClass) as? AppResult.Success)?.data
-        } else {
-            null
+        // Older releases (incl. API 30) keep SigningDetails nested under PackageParser;
+        // newer ones use the top-level android.content.pm.SigningDetails. Trying only
+        // the modern name would leave signingInfo null where the nested class is used.
+        for (className in SIGNING_DETAILS_CLASS_CANDIDATES) {
+            val detailsClass = (reflector.findClass(className) as? AppResult.Success)?.data ?: continue
+            val details = instantiateSigningDetails(detailsClass, currentSigners, pastSigners) ?: continue
+            val infoCtor =
+                (reflector.findConstructor(SigningInfo::class.java, detailsClass) as? AppResult.Success)?.data
+                    ?: continue
+            val info = (runCatchingResult { infoCtor.newInstance(details) as? SigningInfo } as? AppResult.Success)
+                ?.data
+            if (info != null) return info
         }
-        return infoCtor?.let { ctor ->
-            (runCatchingResult { ctor.newInstance(details) as? SigningInfo } as? AppResult.Success)?.data
-        }
+        return null
     }
 
     private fun instantiateSigningDetails(
@@ -150,7 +154,10 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
 
     companion object {
         const val CODE_BUILD_SIGNATURES_FAILED = "ENG_PKG_SIG_BUILD"
-        private const val SIGNING_DETAILS_CLASS = "android.content.pm.SigningDetails"
+        internal val SIGNING_DETAILS_CLASS_CANDIDATES: List<String> = listOf(
+            "android.content.pm.SigningDetails",
+            "android.content.pm.PackageParser\$SigningDetails",
+        )
         private const val CERT_TYPE_X509 = "X.509"
         private const val SCHEME_VERSION_V2 = 2
         private const val SCHEME_VERSION_V3 = 3
