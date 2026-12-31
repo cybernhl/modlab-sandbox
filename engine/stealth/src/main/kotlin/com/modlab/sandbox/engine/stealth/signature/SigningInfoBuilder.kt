@@ -3,6 +3,7 @@ package com.modlab.sandbox.engine.stealth.signature
 import android.annotation.SuppressLint
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
+import android.os.Build
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
@@ -111,6 +112,8 @@ class SigningInfoBuilder(private val reflector: HiddenApiReflector = HiddenApiRe
         currentSigners: Array<Signature>,
         pastSigners: Array<Signature>?,
     ): SigningInfo? {
+        // Public SigningInfo constructor exists only on API 35+; older systems use SigningDetails reflection.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return null
         val publicKeys = extractPublicKeys(snapshot.signerCertsBase64)
         val schemeVersion = if (pastSigners != null) SCHEME_VERSION_V3 else SCHEME_VERSION_V2
         val created = runCatchingResult {
