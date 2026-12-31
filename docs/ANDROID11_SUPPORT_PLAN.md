@@ -75,6 +75,7 @@
 - GitHub Actions：compile + lint + JVM 單元測試（每 push）
 - Runtime 限制：Actions 的 Android emulator 是 x86_64，本專案純 arm64-v8a，native 層無法在 CI emulator 驗證；runtime 驗證需 arm64 真機/模擬器（Android 11、12/13、14、15+ 各一）
 - [x] 診斷匯出補齊真機矩陣所需欄位：`androidSdkInt`/`androidRelease` + `binder.services` 逐 proxy 狀態與最後錯誤（先前只有計數，無法分辨哪個 proxy 在 API 30 降級/失敗）；有單元測試
+- [x] 首台真機實測（2027-01-01，Redmi K20 Pro / raphael，Android 11 API 30，v1.4.0a）：宿主安裝/啟動 PASS、客體 com.facebook.aura 登入 PASS、BinderProxies 22/22、NativeIO LSPLT hooks=39、無 native crash；跳轉對話時客體背景執行緒崩於 `Environment.getExternalStorageDirectory()`（`ArrayIndexOutOfBoundsException: length=0`）——StorageManager proxy 降級回空 volume 陣列所致，已於 v1.4.0c 修復（`getVolumeList` 永不回空），待同機重測
 - Smoke 清單：安裝啟動、guest-demo 客體啟動、IO 隔離、xposed-demo 模組 Hook、多開分身、通知、檔案選擇（SAF）；Sit 真機清單已備妥於 `docs/ANDROID11_DEVICE_TEST.md`（12 項，含 logcat 回報格式），待 Sit 以 v1.4.0c（或更新字母版）實測回報
 - 驗收：矩陣表逐格 PASS/已知降級，寫入 docs/COMPATIBILITY_REPORT.md
 
