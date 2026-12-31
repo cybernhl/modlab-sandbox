@@ -10,6 +10,7 @@ import com.modlab.sandbox.core.error.runCatchingResult
 import com.modlab.sandbox.core.model.HostInstalledApp
 import java.io.File
 import java.util.zip.ZipFile
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Raw host package descriptor decoupled from Android [PackageManager] for pure JVM unit testing.
@@ -54,10 +55,8 @@ class AndroidHostPackageSource(private val context: Context) : HostPackageSource
         },
     ) {
         val pm = context.packageManager
-        val flags = PackageManager.PackageInfoFlags.of(
-            (PackageManager.GET_META_DATA or PackageManager.GET_PROVIDERS).toLong(),
-        )
-        pm.getInstalledPackages(flags).mapNotNull { pkgInfo -> toRawHostPackage(pm, pkgInfo) }
+        val flags = (PackageManager.GET_META_DATA or PackageManager.GET_PROVIDERS).toLong()
+        PackageManagerCompat.getInstalledPackages(pm, flags).mapNotNull { pkgInfo -> toRawHostPackage(pm, pkgInfo) }
     }
 
     override fun findInstalledPackage(packageName: String): AppResult<RawHostPackage?> = runCatchingResult(
@@ -72,11 +71,10 @@ class AndroidHostPackageSource(private val context: Context) : HostPackageSource
     ) {
         val pm = context.packageManager
         try {
-            val pkgInfo = pm.getPackageInfo(
+            val pkgInfo = PackageManagerCompat.getPackageInfo(
+                pm,
                 packageName,
-                PackageManager.PackageInfoFlags.of(
-                    (PackageManager.GET_META_DATA or PackageManager.GET_PROVIDERS).toLong(),
-                ),
+                (PackageManager.GET_META_DATA or PackageManager.GET_PROVIDERS).toLong(),
             )
             toRawHostPackage(pm, pkgInfo)
         } catch (_: PackageManager.NameNotFoundException) {

@@ -4,6 +4,7 @@ import android.content.AttributionSource
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 
 /**
  * Flags controlling which argument categories [TypeBasedArgRewriter] rewrites for a Binder call.
@@ -47,6 +48,7 @@ data class RewriteStats(
 internal interface AndroidArgFactory {
     fun createComponentName(packageName: String, className: String): ComponentName
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
     fun rebuildAttributionSource(
         source: AttributionSource,
         newPackageName: String?,
@@ -61,6 +63,7 @@ internal object DefaultAndroidArgFactory : AndroidArgFactory {
     override fun createComponentName(packageName: String, className: String): ComponentName =
         ComponentName(packageName, className)
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
     override fun rebuildAttributionSource(
         source: AttributionSource,
         newPackageName: String?,
@@ -123,6 +126,8 @@ internal class ArgRewriterEngine(private val factory: AndroidArgFactory = Defaul
     }
 
     fun rewriteAttributionSourceArgs(args: Array<Any?>, context: BinderContext): Int {
+        // AttributionSource arguments exist only in API 31+ AIDL signatures.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0
         var rewritten = 0
         for (index in args.indices) {
             val source = args[index] as? AttributionSource ?: continue
@@ -220,6 +225,7 @@ internal class ArgRewriterEngine(private val factory: AndroidArgFactory = Defaul
         return changed
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
     internal fun rewriteAttributionSourceRecursive(
         source: AttributionSource,
         context: BinderContext,

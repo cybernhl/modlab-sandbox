@@ -13,6 +13,7 @@ import com.modlab.sandbox.engine.sandbox.ipc.SandboxHostIpcBridge
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
+import android.os.Build
 
 /**
  * Pure testable router separating Host UI process initialization from `:p0`..`:p15` guest slot
@@ -113,11 +114,16 @@ class ModLabApplication : Application() {
             logger = logger,
         )
         runCatching {
-            registerReceiver(
-                receiver,
-                HostModulePackageChangeReceiver.createIntentFilter(),
-                RECEIVER_NOT_EXPORTED,
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(
+                    receiver,
+                    HostModulePackageChangeReceiver.createIntentFilter(),
+                    RECEIVER_NOT_EXPORTED,
+                )
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(receiver, HostModulePackageChangeReceiver.createIntentFilter())
+            }
             modulePackageReceiver = receiver
         }.onFailure { cause ->
             logger.w(TAG, "Failed to register host module package change receiver", throwable = cause)

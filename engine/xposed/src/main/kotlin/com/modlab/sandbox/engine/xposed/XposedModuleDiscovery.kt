@@ -12,6 +12,7 @@ import com.modlab.sandbox.core.model.ModuleSource
 import com.modlab.sandbox.core.model.VirtualApp
 import com.modlab.sandbox.core.model.XposedModule
 import java.io.File
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 data class HostModuleDiscoveryReport(
     val discovered: List<DiscoveredXposedModule>,
@@ -40,8 +41,9 @@ class AndroidHostPackageProvider(private val context: Context) : HostPackageProv
     @Suppress("TooGenericExceptionCaught")
     override fun listInstalledPackages(): AppResult<List<InstalledPackageRecord>> = try {
         val pm = context.packageManager
-        val packages = pm.getInstalledPackages(
-            PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS.toLong()),
+        val packages = PackageManagerCompat.getInstalledPackages(
+            pm,
+            PackageManager.GET_PROVIDERS.toLong(),
         )
         val records = packages.mapNotNull { pkgInfo ->
             val appInfo = pkgInfo.applicationInfo ?: return@mapNotNull null
@@ -96,13 +98,12 @@ class AndroidHostPackageProvider(private val context: Context) : HostPackageProv
         )
 
         fun resolveSettingsActivity(pm: PackageManager, packageName: String): String? {
-            val flags = PackageManager.ResolveInfoFlags.of(0L)
             for (category in SETTINGS_CATEGORIES_PRIORITY) {
                 val intent = Intent(Intent.ACTION_MAIN).apply {
                     addCategory(category)
                     setPackage(packageName)
                 }
-                val match = runCatching { pm.queryIntentActivities(intent, flags) }
+                val match = runCatching { PackageManagerCompat.queryIntentActivities(pm, intent, 0L) }
                     .getOrNull()
                     ?.firstOrNull { info ->
                         info.activityInfo?.enabled == true && !info.activityInfo?.name.isNullOrBlank()

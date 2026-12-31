@@ -15,6 +15,7 @@ import com.modlab.sandbox.core.error.runCatchingResult
 import com.modlab.sandbox.core.model.VirtualApp
 import com.modlab.sandbox.engine.sandbox.path.SandboxPathLayout
 import java.io.File
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Parses base and split APK metadata into [VirtualPackageRecord] using Android 15+ APIs.
@@ -65,8 +66,7 @@ class AndroidApkPackageParser(private val context: Context, private val pathLayo
         },
     ) {
         val pm = context.packageManager
-        val flags = PackageManager.PackageInfoFlags.of(ARCHIVE_INFO_FLAGS)
-        val pkgInfo = pm.getPackageArchiveInfo(baseFile.absolutePath, flags)
+        val pkgInfo = PackageManagerCompat.getPackageArchiveInfo(pm, baseFile.absolutePath, ARCHIVE_INFO_FLAGS)
             ?: throw IllegalArgumentException("PackageManager returned null for ${baseFile.absolutePath}")
         buildPackageRecord(pm, pkgInfo, baseFile.absolutePath, splitApkPaths, userId)
     }

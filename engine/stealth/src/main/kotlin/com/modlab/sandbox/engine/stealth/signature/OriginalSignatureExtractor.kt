@@ -17,6 +17,7 @@ import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Extracts original APK signing certificate chains into a pure-JVM [PackageSignatureSnapshot].
@@ -93,8 +94,7 @@ object OriginalSignatureExtractor {
         versionCode: Long,
     ): PackageSignatureSnapshot? {
         val result = runCatchingResult {
-            val flags = PackageManager.PackageInfoFlags.of(ARCHIVE_SIGNATURE_FLAGS)
-            context.packageManager.getPackageArchiveInfo(apkPath, flags)
+            PackageManagerCompat.getPackageArchiveInfo(context.packageManager, apkPath, ARCHIVE_SIGNATURE_FLAGS)
         }
         val pkgInfo = (result as? AppResult.Success)?.data ?: return null
         return snapshotFromPackageInfo(pkgInfo, packageName, versionCode)

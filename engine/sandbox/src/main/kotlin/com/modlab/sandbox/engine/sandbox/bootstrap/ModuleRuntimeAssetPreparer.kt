@@ -13,6 +13,7 @@ import com.modlab.sandbox.engine.xposed.DiscoveredXposedModule
 import com.modlab.sandbox.engine.xposed.ModuleRemoteStorage
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Resolves full [ApplicationInfo], `librarySearchPath`, extracted local module native libraries,
@@ -139,7 +140,7 @@ class ModuleRuntimeAssetPreparer(
         }
 
         private fun lookupHostAppInfo(context: Context, packageName: String): ApplicationInfo? = runCatching {
-            context.packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
+            PackageManagerCompat.getApplicationInfo(context.packageManager, packageName, 0L)
         }.getOrNull()
     }
 }

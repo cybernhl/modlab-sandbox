@@ -8,6 +8,7 @@ import com.modlab.sandbox.engine.sandbox.pkg.VirtualComponentKind
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualComponentRecord
 import com.modlab.sandbox.engine.sandbox.pkg.VirtualIntentFilter
 import com.modlab.sandbox.engine.sandbox.process.ProcessSlotPool
+import android.os.Build
 
 /**
  * Dynamically registers a virtual app's static manifest `<receiver>` declarations inside its
@@ -31,7 +32,12 @@ internal object StaticReceiverRegistrar {
             for (filterSpec in component.intentFilters) {
                 val filter = buildIntentFilter(filterSpec) ?: continue
                 val ok = runCatching {
-                    application.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        application.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                    } else {
+                        @Suppress("UnspecifiedRegisterReceiverFlag")
+                        application.registerReceiver(receiver, filter)
+                    }
                 }.isSuccess
                 if (ok) registeredCount++
             }

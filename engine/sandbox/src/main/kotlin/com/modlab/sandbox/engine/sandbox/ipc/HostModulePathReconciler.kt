@@ -12,6 +12,7 @@ import com.modlab.sandbox.engine.sandbox.persistence.SandboxPersistenceAdapter
 import com.modlab.sandbox.engine.xposed.AndroidHostPackageProvider
 import com.modlab.sandbox.engine.xposed.XposedModuleMetadataParser
 import java.io.File
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Live host-side PackageManager snapshot for a single Xposed module inspected before guest launch.
@@ -45,12 +46,13 @@ class AndroidHostModulePackageLookup(private val context: Context) : HostModuleP
     override fun lookup(packageName: String): HostModulePackageState {
         val pm = context.packageManager
         return try {
-            val appInfo = pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
+            val appInfo = PackageManagerCompat.getApplicationInfo(pm, packageName, 0L)
             val sourceDir = appInfo.sourceDir.orEmpty()
             val pkgInfo = runCatching {
-                pm.getPackageInfo(
+                PackageManagerCompat.getPackageInfo(
+                    pm,
                     packageName,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS.toLong()),
+                    PackageManager.GET_PROVIDERS.toLong(),
                 )
             }.getOrNull()
             val hasServiceProvider = pkgInfo?.providers?.any { provider ->

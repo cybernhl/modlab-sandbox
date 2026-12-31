@@ -5,7 +5,9 @@ import android.app.Application
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.os.Bundle
+import androidx.annotation.RequiresApi
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
 import com.modlab.sandbox.core.error.AppResult
 
@@ -39,8 +41,13 @@ object GuestContextIdentityPatcher {
         if (opField != null && reflector.setFieldValue(opField, impl, hostPackageName) is AppResult.Success) {
             patched = true
         }
-        val attrField = (reflector.findField(impl.javaClass, "mAttributionSource") as? AppResult.Success)?.data
-        if (attrField != null) {
+        // ContextImpl.mAttributionSource / AttributionSource exist only on API 31+.
+        val attrField = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (reflector.findField(impl.javaClass, "mAttributionSource") as? AppResult.Success)?.data
+        } else {
+            null
+        }
+        if (attrField != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val current = (reflector.getFieldValue(attrField, impl) as? AppResult.Success)?.data as? AttributionSource
             val rebuilt = buildHostAttributionSource(current, hostPackageName, hostUid)
             if (reflector.setFieldValue(attrField, impl, rebuilt) is AppResult.Success) {
@@ -97,6 +104,7 @@ object GuestContextIdentityPatcher {
         return current
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private fun buildHostAttributionSource(
         current: AttributionSource?,
         hostPackageName: String,

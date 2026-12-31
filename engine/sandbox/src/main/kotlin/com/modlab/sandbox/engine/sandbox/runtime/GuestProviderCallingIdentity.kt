@@ -2,6 +2,7 @@ package com.modlab.sandbox.engine.sandbox.runtime
 
 import android.content.AttributionSource
 import android.content.ContentProvider
+import android.os.Build
 import android.os.Process
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
 import com.modlab.sandbox.core.error.AppResult
@@ -38,6 +39,8 @@ class GuestProviderCallingIdentity(
     }
 
     private fun applyProviderAttribution(provider: ContentProvider, callerPackage: String): Any? {
+        // AttributionSource / setCallingAttributionSource exist only on API 31+.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return SENTINEL_UNTOUCHED
         val attribution = runCatching {
             AttributionSource.Builder(hostUidProvider())
                 .setPackageName(callerPackage)
@@ -56,6 +59,7 @@ class GuestProviderCallingIdentity(
         reflector.invokeMethod(setter, provider, previousAttribution)
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
     private fun findSetCallingAttributionMethod() = (
         reflector.findMethod(
             ContentProvider::class.java,

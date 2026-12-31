@@ -37,6 +37,7 @@ import com.modlab.sandbox.core.model.XposedModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 private const val ENABLED_ICON_CORNER_PERCENT = 50
 private const val DISABLED_ICON_CORNER_PERCENT = 26
@@ -173,7 +174,7 @@ private fun loadModuleIconBitmap(context: Context, module: XposedModule): Bitmap
 private fun loadArchiveDrawable(pm: PackageManager, apkPath: String): Drawable? =
     apkPath.takeIf { it.isNotBlank() && File(it).isFile }
         ?.let { path ->
-            runCatching { pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0L)) }.getOrNull()
+            runCatching { PackageManagerCompat.getPackageArchiveInfo(pm, path, 0L) }.getOrNull()
         }
         ?.applicationInfo
         ?.let { appInfo ->

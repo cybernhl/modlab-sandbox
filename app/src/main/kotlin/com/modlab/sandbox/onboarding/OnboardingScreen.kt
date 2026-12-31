@@ -55,6 +55,7 @@ import com.modlab.sandbox.core.designsystem.components.ModLabTonePill
 import com.modlab.sandbox.core.designsystem.motion.LocalModLabReducedMotion
 import com.modlab.sandbox.core.designsystem.motion.ModLabMotion
 import com.modlab.sandbox.core.designsystem.theme.ModLabSpacing
+import android.os.Build
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -284,10 +285,13 @@ private fun OnboardingBottomBar(
     }
 }
 
-private fun isNotificationsGranted(context: Context): Boolean = ContextCompat.checkSelfPermission(
-    context,
-    Manifest.permission.POST_NOTIFICATIONS,
-) == PackageManager.PERMISSION_GRANTED
+private fun isNotificationsGranted(context: Context): Boolean =
+    // POST_NOTIFICATIONS runtime permission exists only on API 33+; older systems grant by default.
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
 
 private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {

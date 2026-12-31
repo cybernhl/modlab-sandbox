@@ -10,6 +10,7 @@ import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.engine.sandbox.bootstrap.XposedServiceHandshakeInjector
 import io.github.libxposed.service.IXposedService
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Host-process client that delivers ModLab's [IXposedService] API 102 binder directly to a
@@ -93,7 +94,7 @@ class HostXposedServiceHandshakeClient(
         private const val TAG = "HostXposedHandshake"
 
         private fun isInstalledOnHost(pm: PackageManager, packageName: String): Boolean = try {
-            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+            PackageManagerCompat.getPackageInfo(pm, packageName, 0L)
             true
         } catch (_: PackageManager.NameNotFoundException) {
             false
@@ -103,9 +104,10 @@ class HostXposedServiceHandshakeClient(
 
         private fun findExportedXposedProviderAuthority(pm: PackageManager, packageName: String): String? {
             val pkgInfo = try {
-                pm.getPackageInfo(
+                PackageManagerCompat.getPackageInfo(
+                    pm,
                     packageName,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS.toLong()),
+                    PackageManager.GET_PROVIDERS.toLong(),
                 )
             } catch (_: Throwable) {
                 return null

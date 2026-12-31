@@ -11,6 +11,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Abstraction for extracting and caching a guest APK's launcher icon to disk so installers and
@@ -58,7 +59,7 @@ object SandboxAppIconExtractor {
 
     private fun loadIconDrawable(pm: PackageManager, baseApkPath: String, fallbackPackageName: String?): Drawable? {
         val pkgInfo = runCatching {
-            pm.getPackageArchiveInfo(baseApkPath, PackageManager.PackageInfoFlags.of(0L))
+            PackageManagerCompat.getPackageArchiveInfo(pm, baseApkPath, 0L)
         }.getOrNull()
         val resolvedPkg = pkgInfo?.packageName?.takeIf { it.isNotBlank() } ?: fallbackPackageName
         val fromArchive = loadArchiveDrawable(pm, pkgInfo, baseApkPath, requireExplicitIcon = true)

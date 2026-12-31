@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.zip.ZipFile
+import com.modlab.sandbox.core.common.compat.PackageManagerCompat
 
 /**
  * Pure decision helper determining whether a host package broadcast should trigger a lightweight
@@ -97,9 +98,10 @@ class HostModulePackageChangeReceiver(
         }
 
         internal fun hasXposedMetadataEntry(context: Context, packageName: String): Boolean = runCatching {
-            val appInfo = context.packageManager.getApplicationInfo(
+            val appInfo = PackageManagerCompat.getApplicationInfo(
+                context.packageManager,
                 packageName,
-                PackageManager.ApplicationInfoFlags.of(0L),
+                0L,
             )
             val sourceApk = File(appInfo.sourceDir ?: return false)
             if (!sourceApk.isFile || !sourceApk.canRead()) return false

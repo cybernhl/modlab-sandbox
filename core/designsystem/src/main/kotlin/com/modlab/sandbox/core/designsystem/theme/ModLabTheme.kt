@@ -1,5 +1,6 @@
 package com.modlab.sandbox.core.designsystem.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -21,9 +22,10 @@ fun ModLabTheme(
 ) {
     val context = LocalContext.current
     val reducedMotion = rememberSystemReducedMotion()
+    val useDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        dynamicColor && darkTheme -> dynamicDarkColorScheme(context)
-        dynamicColor && !darkTheme -> dynamicLightColorScheme(context)
+        useDynamicColor && darkTheme -> dynamicDarkColorScheme(context)
+        useDynamicColor && !darkTheme -> dynamicLightColorScheme(context)
         darkTheme -> ModLabDarkColorScheme
         else -> ModLabLightColorScheme
     }
