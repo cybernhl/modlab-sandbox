@@ -34,7 +34,7 @@
 
 | # | 項目 | 預期 | 結果 |
 |---|---|---|---|
-| 10a | Binder 降級 | `locale` 與 `activity_client` 應為 DEGRADED（門檻 33 / 30），其餘不應 FAILED；`permissionmgr` 狀態請特別回報（服務存在版本待確認） | 待測 |
+| 10a | Binder 降級 | `locale` 與 `activity_client` 應為 DEGRADED（門檻 33 / 30），其餘應為 INSTALLED、不應 FAILED；`permissionmgr` 靜態查證為 API 29 起存在，預期 INSTALLED（若 FAILED 請附診斷） | 待測 |
 | 11a | Legacy 儲存授權 | 引導/設定走 `WRITE_EXTERNAL_STORAGE` runtime 請求，不開全檔案存取設定頁（API 29 無此頁）；授權後客體外部儲存路徑可用 | 待測 |
 | 12a | 深色主題 / 手勢導覽 | 系統切深色主題、手勢導覽下宿主與客體顯示正常 | 待測 |
 | 13a | 預編譯 native 載入 | LSPlant/ShadowHook 在 API 29 載入不崩（客體啟動即涵蓋；有 Xposed 模組時加測 Hook） | 待測 |

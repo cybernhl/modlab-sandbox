@@ -30,7 +30,7 @@
 | activity_client | IActivityClientController | **30** | **30** | `ActivityClient` 於 Android 11 世代拆出，API 29 明確降級跳過（lifecycle listener / moveActivityTaskToBack 改寫不可用；setTaskDescription 仍由 activity_task 覆蓋）；待真機確認 DEGRADED |
 | package | IPackageManager | ≤29 | 29 | `ActivityThread.sPackageManager` 反射更新；flags 物件 API 33+ 已由 compat 層處理 |
 | package_installer | （經 package 取得） | ≤29 | 29 | 待真機 |
-| permissionmgr | IPermissionManager | ≤29（PermissionManagerService 於 Android 10 世代建立） | 29 | `ActivityThread.sPermissionManager` 欄位在 API 29/30 是否存在待真機確認；缺失時 onPostInstall 回 Degraded 警告、不擋安裝 |
+| permissionmgr | IPermissionManager | 29（靜態查證 2027-01-01：sepolicy 於 2018-12 建立 `permissionmgr_service`、PermissionManager.java 2018 年版已以 `"permissionmgr"` 取服務並呼叫 `ActivityThread.getPermissionManager()`，皆屬 Android 10 開發期） | 29 | `android.permission.IPermissionManager` 與 `ActivityThread.sPermissionManager` 在 API 29 存在，門檻 29 正確、不需降級；真機只需確認 INSTALLED。one-time session 等 API 30+ 方法在 29 不存在，interceptor 為名稱對照表、缺方法不觸發，無害 |
 | appops | IAppOpsService | ≤29 | 29 | AttributionSource 參數 API 31+，29/30 走舊路徑 |
 | mount | IStorageManager | ≤29 | 29 | 待真機 |
 | content | IContentService | ≤29 | 29 | 待真機 |
@@ -57,7 +57,7 @@
 ## 待真機驗證（Phase 5 輸入）
 
 1. API 29/30 裝置上逐 proxy 安裝狀態（Installed / Degraded / Failed）與診斷碼。
-2. `ActivityThread.sPermissionManager`、`mAttributionSource`（31+）等反射
-   欄位在 API 29/30 的缺失是否都走降級而非崩潰。
+2. 反射欄位缺失是否都走降級而非崩潰（`sPermissionManager` 靜態查證
+   API 29 存在；`mAttributionSource` 為 31+ 且已有 S 守衛）。
 3. 客體啟動管線：scoped storage（30 強制）、package visibility（30）、
    exported 強制（31 target）、前景服務限制（31/34）。

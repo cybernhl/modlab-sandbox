@@ -67,3 +67,8 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - API 29 降級影響：lifecycle listener 與 moveActivityTaskToBack 改寫不可用；setTaskDescription 仍由 ActivityTaskManagerProxy（API 29 存在）覆蓋。
 - `permissionmgr` 服務在 API 29 是否已發布為 ServiceManager 服務仍未查證（PermissionManagerService 類別 2017 年即存在，但發布時點不明），維持待真機以診斷狀態確認，不預先改門檻。
 - 新增真機清單 `docs/DEVICE_TEST_10_13_14.md`（共通 9 項 + 各版本專屬項與預期 proxy 狀態）。
+
+## Android 10 深挖稽核（二）（2027-01-01，本分支）
+- `permissionmgr` 發布時點查證完成：AOSP sepolicy 於 2018-12-17 建立 `permissionmgr_service`（commit 訊息明言新 PermissionManagerService 接手原 PackageManagerService 路由的權限 API），`android.permission.PermissionManager` 2018 年版已以 `"permissionmgr"` 取服務並呼叫 `ActivityThread.getPermissionManager()`；兩者皆屬 Android 10（API 29）開發期。故 `android.permission.IPermissionManager` 與 `ActivityThread.sPermissionManager` 在 API 29 存在，proxy 門檻維持 29、不需降級，真機預期 INSTALLED（清單 10a 已更新預期）。one-time session 等 API 30+ 方法在 29 缺席時 interceptor 不觸發，無害。
+- 預編譯 LSPlant 靜態稽核：repo 內 `lsplant-standalone 6.4-afa9007` AAR 的 arm64 `liblsplant.so` prefab abi.json 標示 api 21、ELF Android note API 21（NDK r30），DT_NEEDED 僅 liblog/libz/libm/libdl/libc，未定義符號無 API 30+ libc 函式（如 pthread_cond_clockwait）— API 29 dlopen 無符號層面障礙；實際載入與 ART hook 仍待真機。ShadowHook/xDL 由 Maven 取得、未在本機稽核，維持待真機。
+- 反射欄位盤點：主源碼約 80 個內部欄位名字串，唯一 API 31+ 欄位 `mAttributionSource` 已有 S 守衛；`HiddenApiReflector` 缺成員回 AppResult.Failure 而非拋例外；SDK_INT 門檻全數 `>=` 具名常數，無 off-by-one。
