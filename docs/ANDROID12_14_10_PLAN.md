@@ -7,11 +7,11 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 執行調整：靜態稽核照 12→13→14→10；真機驗證照裝置到位 13→14→10，12 找到裝置再補測。
 
 ## Android 12（API 31/32）
-- [ ] 靜態稽核：S 守衛 5 處（dynamic color、AttributionSource、BackgroundServiceStartNotAllowed、storage identity 相關）逐一核對 API 31/32 行為
+- [x] 靜態稽核：S 守衛 5 處（dynamic color、AttributionSource、BackgroundServiceStartNotAllowed、storage identity 相關）逐一核對 API 31/32 行為
 - [ ] Manifest exported 已全數標註（API 31 強制）— 已確認
-- [ ] 精確鬧鐘 SCHEDULE_EXACT_ALARM、藍牙 BLUETOOTH_CONNECT/SCAN 權限路徑（客體請求時 proxy 行為）
-- [ ] Splash screen API 31 行為（客體啟動畫面）
-- [ ] Binder 矩陣 API 31/32 欄位核對（docs/BINDER_API_MATRIX.md）
+- [x] 精確鬧鐘 SCHEDULE_EXACT_ALARM、藍牙 BLUETOOTH_CONNECT/SCAN 權限路徑（客體請求時 proxy 行為）
+- [x] Splash screen API 31 行為（客體啟動畫面）
+- [x] Binder 矩陣 API 31/32 欄位核對（docs/BINDER_API_MATRIX.md）
 - [ ] 真機驗證（待 Sit 提供 Android 12 arm64 裝置）：安裝/啟動/客體登入/STORAGE_IDENTITY 診斷
 
 ## Android 13（API 33）
@@ -46,3 +46,11 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - 前景服務類型：稽核發現真問題 — `StubServiceForegroundNotifier` 無條件以 `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`（API 34 才有的 type；manifest `foregroundServiceType="specialUse"` 在 30–33 解析為無 type）呼叫三參數 `startForeground`，API 30–33 可能因 type 非宣告子集被拒，stub 未晉升前景而暴露於 FGS 啟動逾時。已修復：守衛集中至 `core/common` 的 `ForegroundServiceCompat`（有單元測試），34 以下改用兩參數 `startForeground`。
 - `DETECT_SCREEN_CAPTURE` 僅 manifest 宣告，客體路徑有 Phase4BinderHardeningTest 覆蓋 SecurityException 降級。
 - 待真機（Sit 已有 Android 14 裝置）：安裝/啟動、客體登入、部分媒體授權、客體前景服務（stub 晉升）、STORAGE_IDENTITY 診斷。
+
+## Android 12 靜態稽核（2027-01-01，本分支）
+- S 守衛逐一核對通過：dynamic color（ModLabTheme，31+ 才 dynamicDark/LightColorScheme）、AttributionSource（TypeBasedArgRewriter API 30 略過改寫、GuestContextIdentityPatcher 31+ 才 patch mAttributionSource、GuestProviderCallingIdentity 31+ 才 setCallingAttributionSource）、BackgroundServiceStartNotAllowedException 以類名字串比對（IsolatedServiceBindingSanitizer，31 以下不存在該類也不會拋）。
+- 精確鬧鐘發現真問題：host manifest 未宣告 `SCHEDULE_EXACT_ALARM`，API 31+ 客體永遠無法被授權精確鬧鐘，AlarmManagerProxy 只能降級（canScheduleExactAlarms=false、setExact 的 SecurityException 被吞）。已補宣告（API 30 未知權限自動忽略）；不宣告 `USE_EXACT_ALARM`（政策受限、自動授權，不適合沙盒宿主）。授權仍需使用者在系統設定「鬧鐘與提醒」開啟（target 35 新裝預設拒絕），待真機確認客體 setExact 路徑。
+- 藍牙：BLUETOOTH/BLUETOOTH_ADMIN 已 maxSdkVersion=30、BLUETOOTH_SCAN/CONNECT/ADVERTISE 已宣告，客體請求走 host 身分 runtime 權限對話框；未加 `neverForLocation`（客體可能以掃描推導位置，host 另有 ACCESS_FINE_LOCATION 宣告）。targetSdk<=30 的舊客體在 31+ 裝置查 legacy BLUETOOTH 的結果待真機確認（host 身分 maxSdk 30 已封頂，預期回 denied，屬已知降級候選，未實測不宣稱）。
+- Splash：host 用 core-splashscreen 回溯（Theme.SplashScreen + postSplashScreenTheme），API 31 系統 splash 與回溯層共存；客體啟動畫面為自有 GuestLaunchSplashActivity，不依賴客體 target 的系統 splash 行為。
+- Binder 矩陣 31/32：locale proxy 門檻 33，31/32 為 DEGRADED 跳過（與 30 相同）；其餘 proxy minApiLevel 30，Stub runtime 反射跟隨裝置簽名，AttributionSource 參數 31+ 起出現並由改寫層處理。矩陣文件無需新增欄位，31/32 差異即上述兩點。
+- 待真機（Android 12 裝置待找）：安裝/啟動/客體登入、精確鬧鐘授權後 setExact、藍牙 runtime 權限、STORAGE_IDENTITY 診斷。

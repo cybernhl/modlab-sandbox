@@ -9,7 +9,7 @@ import com.modlab.sandbox.engine.binder.RewriteOptions
 import com.modlab.sandbox.engine.binder.ServiceManagerHook
 
 /**
- * System service proxy for `alarm` (`android.app.IAlarmManager`) targeting Android 15-17+.
+ * System service proxy for `alarm` (`android.app.IAlarmManager`) targeting Android 11-17+ (API 30-37).
  *
  * Rewrites guest `callingPackage` / `AttributionSource` arguments by type and safely degrades
  * cross-package or exact-alarm `SecurityException` responses so background SDKs (e.g. push)

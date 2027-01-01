@@ -49,6 +49,10 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- API 31+ exact alarms: without this declaration guests can never be granted
+         exact-alarm access (AlarmManagerProxy can only degrade to canScheduleExactAlarms=false).
+         Unknown permission is ignored on API 30. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
