@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0j] - 2027-01-02
+
+### Android 14 深挖稽核：客體前景服務 type
+- 發現真問題：stub service 的 `foregroundServiceType` 只宣告 `specialUse`、host 只宣告 `FOREGROUND_SERVICE_SPECIAL_USE`；API 34+ manifest type 清單是 `startForeground()` 可用 type 上限且每種 type 另需對應權限，客體以 mediaPlayback/location/phoneCall 等 type 晉升前景會被拒。
+- 修復：stub service 宣告全部客體可用 type（dataSync/mediaPlayback/phoneCall/location/connectedDevice/mediaProjection/camera/microphone/health/remoteMessaging/shortService/mediaProcessing/specialUse，不含 systemExempted）；host 補齊對應 `FOREGROUND_SERVICE_<TYPE>` 權限與 phoneCall 前置條件 `MANAGE_OWN_CALLS`。舊系統未知 type 名/權限自動忽略（與 specialUse 在 29–33 既有行為一致）。
+- 待 Sit 真機驗證：Android 14 客體前景服務（mediaPlayback/phoneCall 等）晉升、29–33 安裝/啟動無礙，並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0i] - 2027-01-01
 
 ### Android 10 深挖稽核：activity_client 門檻修正
