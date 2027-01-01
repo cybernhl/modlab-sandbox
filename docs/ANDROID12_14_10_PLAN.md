@@ -79,3 +79,13 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - 修復：`StubManifestGeneratorPlugin` 生成的 stub service 宣告全部客體可用 type（dataSync|mediaPlayback|phoneCall|location|connectedDevice|mediaProjection|camera|microphone|health|remoteMessaging|shortService|mediaProcessing|specialUse；不含 systemExempted，屬系統/豁免 app 專用）；host manifest 補齊對應 type 權限（normal 權限，舊版未知權限自動忽略；shortService 無需 type 權限）。舊系統不認識的 type 名（34 以下的 health/remoteMessaging/shortService/specialUse、35 以下的 mediaProcessing）解析為不存在，與先前 specialUse 在 29–33 的既有行為一致。
 - 前置條件：phoneCall 在 API 34+ 另需宣告 `MANAGE_OWN_CALLS`（或 CALL_PHONE 已授權/預設撥號 app），VoIP 客體本就宣告此 normal 權限，host 補宣告；connectedDevice 前置條件由已宣告的 CHANGE_NETWORK_STATE/CHANGE_WIFI_STATE 滿足；camera/microphone/location/health 仍需對應 runtime 權限已授權（客體授權即 host 身分授權），未授權時被拒屬忠實行為。health 未加 `HIGH_SAMPLING_RATE_SENSORS` 宣告，避免無感測器授權也通過前置條件。
 - 待真機：Android 14 以客體前景服務（mediaPlayback/phoneCall 等 type）驗證晉升成功；29–33 確認 stub manifest 多 type 宣告安裝/啟動無礙。未驗證前不宣稱通過。
+
+## 世代權限宣告深挖稽核（2027-01-02，本分支）
+- 逐世代核對 host manifest 權限宣告 vs 該世代新增權限，發現四個漏宣告（客體以 host 身分請求時系統直接自動拒絕，授權路徑不存在）：
+  - `UWB_RANGING`（API 31，runtime，nearby devices 群組）：客體 UWB 測距。
+  - `NEARBY_WIFI_DEVICES`（API 33，runtime）：客體 Wi-Fi Aware/P2P/local-only hotspot 與掃描結果；不加 `neverForLocation`（客體可能以 Wi-Fi 推導位置，host 已宣告 `ACCESS_FINE_LOCATION`，比照 `BLUETOOTH_SCAN` 既有決定）。
+  - `BODY_SENSORS_BACKGROUND`（API 33，runtime）：與 `BODY_SENSORS` 分開的背景身體感測授權，先前只宣告前者。
+  - `USE_FULL_SCREEN_INTENT`（API 29 起宣告制、API 34 起 special app access）：客體來電/鬧鐘全螢幕通知；未宣告時 `setFullScreenIntent()` 永遠無法接管畫面，宣告後 API 34+ 使用者可在系統設定授權（新裝預設啟用、Play 會對非通話/鬧鐘 app 撤銷預設，沙盒側載不受 Play 撤銷影響，但使用者仍可手動關閉，屬忠實行為）。
+- 已核對無漏：API 29（`ACTIVITY_RECOGNITION`/`ACCESS_BACKGROUND_LOCATION`/`ACCESS_MEDIA_LOCATION`）、30（`MANAGE_EXTERNAL_STORAGE`/`QUERY_ALL_PACKAGES`）、31（藍牙三權限/`SCHEDULE_EXACT_ALARM`）、33（`POST_NOTIFICATIONS`/`READ_MEDIA_*`）、34（`READ_MEDIA_VISUAL_USER_SELECTED`/`DETECT_SCREEN_CAPTURE`/FGS type 權限）、35（`DETECT_SCREEN_RECORDING`/`FOREGROUND_SERVICE_MEDIA_PROCESSING`）皆已宣告。`HIGH_SAMPLING_RATE_SENSORS`（API 31，normal）維持不宣告：宣告即自動授權，會讓 health FGS 前置條件在無感測授權下也通過（見 Android 14 FGS 稽核）。
+- 舊系統不認識的新權限自動忽略，不影響 API 29–32 安裝/啟動（與既有 `SCHEDULE_EXACT_ALARM` 等相同）。
+- 待真機：Android 13 客體請求 `NEARBY_WIFI_DEVICES` 出現授權對話框；Android 14 客體來電全螢幕通知（鎖屏接管）與設定頁「全螢幕通知」開關存在。未驗證前不宣稱通過。

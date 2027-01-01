@@ -45,8 +45,22 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- Nearby-devices runtime permissions added per generation: UWB_RANGING
+         (API 31) and NEARBY_WIFI_DEVICES (API 33). Without these declarations a
+         guest targeting API 31+/33+ is auto-denied when it requests them (Wi-Fi
+         Aware / P2P / local-only hotspot, UWB ranging), even though the host
+         identity could be granted. Unknown permissions are ignored on older
+         releases. neverForLocation is intentionally not set on
+         NEARBY_WIFI_DEVICES: guests may derive location from Wi-Fi results and
+         the host already declares ACCESS_FINE_LOCATION (same reasoning as
+         BLUETOOTH_SCAN). -->
+    <uses-permission android:name="android.permission.UWB_RANGING" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <!-- API 33+: background body-sensor access is a separate runtime grant from
+         BODY_SENSORS; without this declaration guests can never be granted it. -->
+    <uses-permission android:name="android.permission.BODY_SENSORS_BACKGROUND" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission
@@ -81,6 +95,12 @@
          exact-alarm access (AlarmManagerProxy can only degrade to canScheduleExactAlarms=false).
          Unknown permission is ignored on API 30. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Full-screen intent notifications (incoming VoIP call / alarm guests):
+         without this declaration setFullScreenIntent() can never take over the
+         screen. On API 34+ it is special app access (canUseFullScreenIntent):
+         enabled by default on install, user-toggleable in Settings, so the
+         declaration is the prerequisite for the user to grant it at all. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />

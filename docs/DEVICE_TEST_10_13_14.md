@@ -47,6 +47,7 @@
 | 11b | 通知權限 | 引導流程請求 POST_NOTIFICATIONS；拒絕後宿主與客體通知行為明確降級、不崩 | 待測 |
 | 12b | 媒體存取 | 客體讀相片/影片走 READ_MEDIA_* 路徑；舊客體 READ_EXTERNAL_STORAGE 被翻譯授權 | 待測 |
 | 13b | Per-app language | 客體切換應用語言不影響宿主語言、不拋 SecurityException | 待測 |
+| 14b | 世代權限宣告 | 客體請求 `NEARBY_WIFI_DEVICES`（Wi-Fi 掃描/Aware）與 `BODY_SENSORS_BACKGROUND` 時出現授權對話框而非直接拒絕 | 待測 |
 
 ## Android 14（API 34）專屬
 
@@ -56,6 +57,7 @@
 | 11c | 部分媒體授權 | 客體請求媒體時選「部分存取」後可讀所選相片、不崩 | 待測 |
 | 12c | 客體前景服務 | 客體啟動前景服務（stub 晉升）成功，無 FGS 啟動逾時/被拒 | 待測 |
 | 13c | 精確鬧鐘 | 系統設定開啟「鬧鐘與提醒」後客體 setExact 可用；未開啟時明確降級 | 待測 |
+| 14c | 全螢幕通知 | 客體來電/鬧鐘全螢幕通知在鎖屏可接管畫面；系統設定「全螢幕通知」有 ModLab 開關 | 待測 |
 
 ## 回報格式
 
