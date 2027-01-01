@@ -18,19 +18,19 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [x] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
 - [x] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED；靜態通過，INSTALLED 待真機）
 - [x] Per-app language、photo picker（客體媒體存取路徑）：未使用 Photo Picker API，客體媒體存取走 SAF/權限路徑；READ_MEDIA_* 已宣告、LegacyStoragePermissionBridge 翻譯舊權限（有單元測試）
-- [ ] 真機驗證（Sit 已有 Android 13 裝置，待以 v1.4.0h 實測）
+- [ ] 真機驗證（Sit 已有 Android 13 裝置，待以 v1.4.0i 實測，清單 docs/DEVICE_TEST_10_13_14.md）
 
 ## Android 14（API 34）
 - [x] UPSIDE_DOWN_CAKE 守衛核對（overrideActivityTransition、AttributionSource pid）
 - [x] 部分媒體存取 READ_MEDIA_VISUAL_USER_SELECTED、前景服務類型強制
-- [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0h 實測）
+- [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0i 實測，清單 docs/DEVICE_TEST_10_13_14.md）
 
 ## Android 10（API 29）— 最大一跳
 - [x] minSdk 30→29，native 平台隨之降至 API 29（自有 .so 由 CI 以 API 29 sysroot 連結；預編譯 LSPlant/ShadowHook 載入待真機）
 - [x] Scoped storage 過渡期行為（requestLegacyExternalStorage + WRITE_EXTERNAL_STORAGE maxSdk 29、Environment 路徑語意與 API 30 不同）
 - [x] Binder 簽名矩陣往下加 API 29（proxy 預設門檻降至 29、locale 維持 33）；hidden API greylist 差異待真機診斷
 - [ ] Dark theme / gesture nav 客體相容（靜態無 API 30+ 專屬呼叫，待真機確認）
-- [ ] 真機驗證（Sit 已有 Android 10 裝置，待以 v1.4.0h 實測）
+- [ ] 真機驗證（Sit 已有 Android 10 裝置，待以 v1.4.0i 實測，清單 docs/DEVICE_TEST_10_13_14.md）
 
 ## Android 13 靜態稽核（2027-01-01，feat/android13-api33 + 本分支修復）
 - TIRAMISU 守衛逐一核對通過：typed `getParcelableExtra`（SandboxPackageInstallModels、GuestPackageInstallInterceptor、SandboxIpcPayloadCodec 的 SharedMemory）皆 33+ 用新簽名、以下走 deprecated 舊簽名；`RECEIVER_NOT_EXPORTED`/`RECEIVER_EXPORTED`（ModLabApplication、StaticReceiverRegistrar）33+ 帶旗標、以下舊簽名；`TaskDescription.Builder`（GuestTaskDescriptionPatcher）33 以下退回 deprecated 建構子；PackageManagerCompat flags 物件 33+、以下 int 多載。
@@ -61,3 +61,9 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - Manifest：補 `WRITE_EXTERNAL_STORAGE`（maxSdk 29）與 `requestLegacyExternalStorage=true`（API 30+ target 35 時被系統忽略，不影響既有行為）；`MANAGE_EXTERNAL_STORAGE`/`QUERY_ALL_PACKAGES`/`SCHEDULE_EXACT_ALARM` 等 API 30+ 權限在 API 29 為未知權限自動忽略。
 - Legacy storage bridge 改為裝置世代分流：API 29 原生 READ/WRITE 直通（先前會誤翻成不存在的 `READ_MEDIA_*` 而必被拒）、API 30–32 只橋接已移除的 WRITE→READ/全檔案存取（先前同樣誤翻 READ_MEDIA）、API 33+ 維持 READ_MEDIA 翻譯；三種模式皆有單元測試。
 - 待真機（Sit 已有 Android 10 裝置）：安裝/啟動、客體登入、binder.services 逐 proxy 狀態（locale 應 DEGRADED）、legacy 儲存授權流程、STORAGE_IDENTITY 診斷、dark theme/gesture nav。
+
+## Android 10 深挖稽核（2027-01-01，本分支）
+- 發現真問題：`ActivityClient` / `IActivityClientController` 是 Android 11（API 30）世代拆出的類（AOSP 檔案版權 2020），API 29 不存在；矩陣原寫「≤29」錯誤。且 `ActivityClientProxy` 覆寫 `install()` 繞過 `minApiLevel` 檢查，API 29 會回 FAILED 而非 DEGRADED。已修復：門檻檢查抽為共用 `degradedBelowMinApiLevel()`（改用可注入的 `BinderContext.deviceSdkInt`），三個覆寫 `install()` 的 proxy（activity_client / activity_thread_h / content_provider）都先檢查，activity_client 門檻設 API 30；有單元測試（API 29 降級且不觸碰 singleton adapter）。
+- API 29 降級影響：lifecycle listener 與 moveActivityTaskToBack 改寫不可用；setTaskDescription 仍由 ActivityTaskManagerProxy（API 29 存在）覆蓋。
+- `permissionmgr` 服務在 API 29 是否已發布為 ServiceManager 服務仍未查證（PermissionManagerService 類別 2017 年即存在，但發布時點不明），維持待真機以診斷狀態確認，不預先改門檻。
+- 新增真機清單 `docs/DEVICE_TEST_10_13_14.md`（共通 9 項 + 各版本專屬項與預期 proxy 狀態）。

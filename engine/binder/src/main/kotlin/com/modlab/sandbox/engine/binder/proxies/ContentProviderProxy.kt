@@ -64,6 +64,7 @@ class ContentProviderProxy(
      * (e.g. `PhoneWindow.<init>` -> `Settings.Global.getInt`) route through this proxy.
      */
     override fun install(): BinderHookResult {
+        degradedBelowMinApiLevel()?.let { return it }
         CachedContentProviderPatcher.patchAll(this, binderContext.hostPackageName)
         return markInstalled()
     }

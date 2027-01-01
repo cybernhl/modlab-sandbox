@@ -67,18 +67,27 @@ abstract class AbstractBinderProxy(
     /**
      * Installs this proxy into `ServiceManager.sCache` (or a service-specific hook point).
      */
+    /**
+     * Explicit degradation when the device predates this service, or `null` when installation
+     * may proceed. Subclasses overriding [install] must consult this first; otherwise a service
+     * that does not exist yet on the device surfaces as a hard failure instead of a degradation.
+     */
+    protected fun degradedBelowMinApiLevel(): BinderHookResult.Degraded? {
+        val deviceSdkInt = binderContext.deviceSdkInt
+        if (!isBelowMinApiLevel(deviceSdkInt, minApiLevel)) return null
+        return markDegraded(
+            binderContext.reportError(
+                serviceName = serviceName,
+                methodName = "install",
+                code = BinderErrorCodes.SERVICE_NOT_FOUND,
+                message = "Service '$serviceName' requires API $minApiLevel+ " +
+                    "(device API $deviceSdkInt); proxy skipped as degraded",
+            ),
+        )
+    }
+
     open fun install(): BinderHookResult {
-        if (isBelowMinApiLevel(Build.VERSION.SDK_INT, minApiLevel)) {
-            return markDegraded(
-                binderContext.reportError(
-                    serviceName = serviceName,
-                    methodName = "install",
-                    code = BinderErrorCodes.SERVICE_NOT_FOUND,
-                    message = "Service '$serviceName' requires API $minApiLevel+ " +
-                        "(device API ${Build.VERSION.SDK_INT}); proxy skipped as degraded",
-                ),
-            )
-        }
+        degradedBelowMinApiLevel()?.let { return it }
         val stubClass = stubClassName
         if (stubClass == null) {
             return recordFailure(

@@ -13,6 +13,9 @@
   參數型別與反射欄位名在舊版是否存在。
 - **API 門檻降級**：`AbstractBinderProxy.minApiLevel`（預設 API 29）；
   裝置低於門檻時 `install()` 直接回 `Degraded` 並記錄診斷，不嘗試安裝。
+  覆寫 `install()` 的 proxy（activity_client / activity_thread_h /
+  content_provider）先呼叫共用 `degradedBelowMinApiLevel()`，避免繞過門檻
+  把「服務不存在」變成 FAILED（2027-01-01 修復，activity_client 門檻 30）。
   邊界邏輯 `isBelowMinApiLevel()` 有 JVM 單元測試
   （`ApiGatedServiceDegradationTest`）。
 - **參數改寫按型別**：`TypeBasedArgRewriter` 以參數型別/語義匹配，
@@ -24,7 +27,7 @@
 |---|---|---|---|---|
 | activity | IActivityManager | ≤29 | 29 | 待真機 |
 | activity_task | IActivityTaskManager | 29 起 | 29 | 待真機 |
-| activity_client | IActivityClientController | ≤29 | 29 | 待真機 |
+| activity_client | IActivityClientController | **30** | **30** | `ActivityClient` 於 Android 11 世代拆出，API 29 明確降級跳過（lifecycle listener / moveActivityTaskToBack 改寫不可用；setTaskDescription 仍由 activity_task 覆蓋）；待真機確認 DEGRADED |
 | package | IPackageManager | ≤29 | 29 | `ActivityThread.sPackageManager` 反射更新；flags 物件 API 33+ 已由 compat 層處理 |
 | package_installer | （經 package 取得） | ≤29 | 29 | 待真機 |
 | permissionmgr | IPermissionManager | ≤29（PermissionManagerService 於 Android 10 世代建立） | 29 | `ActivityThread.sPermissionManager` 欄位在 API 29/30 是否存在待真機確認；缺失時 onPostInstall 回 Degraded 警告、不擋安裝 |

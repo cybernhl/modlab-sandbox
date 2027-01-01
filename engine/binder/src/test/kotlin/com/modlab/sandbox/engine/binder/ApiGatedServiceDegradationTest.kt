@@ -17,6 +17,14 @@ class ApiGatedServiceDegradationTest {
     }
 
     @Test
+    fun `activity_client service (API 30+) is degraded on Android 10 but installed on 11+`() {
+        val activityClientMinApi = Build.VERSION_CODES.R
+        assertTrue(isBelowMinApiLevel(Build.VERSION_CODES.Q, activityClientMinApi))
+        assertFalse(isBelowMinApiLevel(Build.VERSION_CODES.R, activityClientMinApi))
+        assertFalse(isBelowMinApiLevel(Build.VERSION_CODES.S, activityClientMinApi))
+    }
+
+    @Test
     fun `services available since API 29 are never degraded on supported devices`() {
         val minApi = Build.VERSION_CODES.Q
         assertTrue(isBelowMinApiLevel(Build.VERSION_CODES.P, minApi))

@@ -1,6 +1,7 @@
 package com.modlab.sandbox.engine.binder.proxies
 
 import android.app.ActivityManager
+import android.os.Build
 import android.os.IBinder
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.EngineError
@@ -120,7 +121,12 @@ internal object DefaultActivityClientSingletonAdapter : ActivityClientSingletonA
 }
 
 /**
- * Proxy for `ActivityClient.INTERFACE_SINGLETON` (`IActivityClientController`) targeting Android 15-17+.
+ * Proxy for `ActivityClient.INTERFACE_SINGLETON` (`IActivityClientController`).
+ *
+ * `ActivityClient` / `IActivityClientController` were split out in Android 11 (API 30);
+ * on API 29 the class does not exist, so installation degrades explicitly (lifecycle
+ * listener and `moveActivityTaskToBack` rewrite unavailable; `setTaskDescription` is
+ * still covered by `ActivityTaskManagerProxy`).
  */
 class ActivityClientProxy(
     binderContext: BinderContext,
@@ -134,6 +140,9 @@ class ActivityClientProxy(
     serviceManagerHook = serviceManagerHook,
 ) {
     override val stubClassName: String = STUB_CLASS
+
+    // ActivityClient / IActivityClientController exist only on API 30+.
+    override val minApiLevel: Int = Build.VERSION_CODES.R
 
     internal fun resolveOriginalController(): AppResult<Any> = singletonAdapter.getController()
 
@@ -177,6 +186,7 @@ class ActivityClientProxy(
     }
 
     override fun install(): BinderHookResult {
+        degradedBelowMinApiLevel()?.let { return it }
         val controllerResult = singletonAdapter.getController()
         if (controllerResult is AppResult.Failure) return failFromResult(controllerResult)
         val originalController = (controllerResult as AppResult.Success).data

@@ -17,6 +17,7 @@ import com.modlab.sandbox.engine.binder.BinderHookResult
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
@@ -212,6 +213,27 @@ class CoreSystemServiceProxiesTest {
         assertTrue(controller.finishActivity(token, 1, GUEST_PKG))
         assertEquals(listOf(token), resumedTokens)
         assertEquals(listOf(token), finishedTokens)
+    }
+
+    @Test
+    fun `ActivityClientProxy degrades on API 29 without touching the singleton adapter`() {
+        var adapterTouched = false
+        val adapter = object : ActivityClientSingletonAdapter {
+            override fun getController(): AppResult<Any> {
+                adapterTouched = true
+                return AppResult.Success(Any())
+            }
+
+            override fun replaceController(proxyController: Any): AppResult<Unit> {
+                adapterTouched = true
+                return AppResult.Success(Unit)
+            }
+        }
+        val api29Context = context.copy(deviceSdkInt = 29)
+        val proxy = ActivityClientProxy(api29Context, singletonAdapter = adapter)
+
+        assertInstanceOf(BinderHookResult.Degraded::class.java, proxy.install())
+        assertFalse(adapterTouched)
     }
 
     @Test

@@ -260,9 +260,12 @@ class ActivityThreadHandlerProxy(
             guestClassLoaderRef.set(value)
         }
 
-    override fun install(): BinderHookResult = when (val handlerResult = handlerAdapter.resolveMainHandler()) {
-        is AppResult.Failure -> failFromResult(handlerResult)
-        is AppResult.Success -> installOnHandler(handlerResult.data)
+    override fun install(): BinderHookResult {
+        degradedBelowMinApiLevel()?.let { return it }
+        return when (val handlerResult = handlerAdapter.resolveMainHandler()) {
+            is AppResult.Failure -> failFromResult(handlerResult)
+            is AppResult.Success -> installOnHandler(handlerResult.data)
+        }
     }
 
     /**
