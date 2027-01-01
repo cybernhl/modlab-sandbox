@@ -35,7 +35,7 @@ internal object StubServiceForegroundNotifier {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
                 )
             } else {
-                // API 30-33 do not know the specialUse type declared in the
+                // API 29-33 do not know the specialUse type declared in the
                 // manifest; the two-argument form promotes without a type bit
                 // the system would reject. See ForegroundServiceCompat.
                 @Suppress("DEPRECATION")

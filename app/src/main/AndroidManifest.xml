@@ -53,7 +53,30 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- API 34+ type-specific foreground service permissions (normal permissions,
+         ignored on older releases). The stub services declare every guest-usable
+         foregroundServiceType, so the host must also hold each type permission or
+         a guest calling startForeground() with that type is rejected with
+         SecurityException on Android 14+. shortService needs no type permission;
+         systemExempted is intentionally omitted (system/exempted apps only).
+         Runtime prerequisites (e.g. CAMERA for camera, location for location)
+         still apply per guest grant. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- phoneCall FGS prerequisite on API 34+: MANAGE_OWN_CALLS declared, or
+         CALL_PHONE granted / default dialer. VoIP guests declare this normal
+         permission themselves; the host identity must declare it too. -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <!-- API 31+ exact alarms: without this declaration guests can never be granted
          exact-alarm access (AlarmManagerProxy can only degrade to canScheduleExactAlarms=false).
          Unknown permission is ignored on API 30. -->

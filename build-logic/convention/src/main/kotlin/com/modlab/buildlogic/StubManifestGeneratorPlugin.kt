@@ -108,10 +108,21 @@ abstract class GenerateStubManifestTask : DefaultTask() {
                     ),
                 )
             }
+            // Declare every guest-usable foreground service type: on API 34+ the
+            // manifest type list is the upper bound for Service.startForeground(),
+            // so a guest promoting with e.g. mediaPlayback/location/phoneCall was
+            // rejected (InvalidForegroundServiceTypeException) when only
+            // specialUse was declared. Type names unknown to older releases
+            // (health/remoteMessaging/shortService/specialUse on API < 34,
+            // mediaProcessing on API < 35) parse as absent, same as specialUse
+            // already did on API 29-33. systemExempted is excluded: it is
+            // reserved for system/exempted apps and guests cannot hold it.
             appendLine(
                 """        <service android:name="com.modlab.sandbox.engine.sandbox.stub.StubService${'$'}P$slot" """ +
                     """android:exported="false" android:process="$proc" """ +
-                    """android:foregroundServiceType="specialUse">""" +
+                    """android:foregroundServiceType="dataSync|mediaPlayback|phoneCall|location|""" +
+                    """connectedDevice|mediaProjection|camera|microphone|health|remoteMessaging|""" +
+                    """shortService|mediaProcessing|specialUse">""" +
                     """<property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" """ +
                     """android:value="ModLab virtual guest service" />""" +
                     """</service>""",
