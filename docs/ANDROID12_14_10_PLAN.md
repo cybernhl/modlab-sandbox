@@ -15,15 +15,15 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] 真機驗證（待 Sit 提供 Android 12 arm64 裝置）：安裝/啟動/客體登入/STORAGE_IDENTITY 診斷
 
 ## Android 13（API 33）
-- [ ] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
-- [ ] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED）
-- [ ] Per-app language、photo picker（客體媒體存取路徑）
-- [ ] 真機驗證（待裝置）
+- [x] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
+- [x] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED；靜態通過，INSTALLED 待真機）
+- [x] Per-app language、photo picker（客體媒體存取路徑）：未使用 Photo Picker API，客體媒體存取走 SAF/權限路徑；READ_MEDIA_* 已宣告、LegacyStoragePermissionBridge 翻譯舊權限（有單元測試）
+- [ ] 真機驗證（Sit 已有 Android 13 裝置，待以 v1.4.0f 實測）
 
 ## Android 14（API 34）
-- [ ] UPSIDE_DOWN_CAKE 守衛核對（overrideActivityTransition、AttributionSource pid）
-- [ ] 部分媒體存取 READ_MEDIA_VISUAL_USER_SELECTED、前景服務類型強制
-- [ ] 真機驗證（待裝置）
+- [x] UPSIDE_DOWN_CAKE 守衛核對（overrideActivityTransition、AttributionSource pid）
+- [x] 部分媒體存取 READ_MEDIA_VISUAL_USER_SELECTED、前景服務類型強制
+- [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0f 實測）
 
 ## Android 10（API 29）— 最大一跳
 - [ ] minSdk 30→29，native 平台隨之降至 API 29（.so 符號稽核重跑）
@@ -31,3 +31,18 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] Binder 簽名矩陣往下加 API 29 欄位；hidden API greylist 差異
 - [ ] Dark theme / gesture nav 客體相容
 - [ ] 真機驗證（待裝置）
+
+## Android 13 靜態稽核（2027-01-01，feat/android13-api33 + 本分支修復）
+- TIRAMISU 守衛逐一核對通過：typed `getParcelableExtra`（SandboxPackageInstallModels、GuestPackageInstallInterceptor、SandboxIpcPayloadCodec 的 SharedMemory）皆 33+ 用新簽名、以下走 deprecated 舊簽名；`RECEIVER_NOT_EXPORTED`/`RECEIVER_EXPORTED`（ModLabApplication、StaticReceiverRegistrar）33+ 帶旗標、以下舊簽名；`TaskDescription.Builder`（GuestTaskDescriptionPatcher）33 以下退回 deprecated 建構子；PackageManagerCompat flags 物件 33+、以下 int 多載。
+- `LocaleManagerProxy.minApiLevel = TIRAMISU`：API 30–32 為 DEGRADED 跳過安裝、33 起啟用，邊界有 ApiGatedServiceDegradationTest 覆蓋 — 靜態通過，33 真機確認 binder.services 中 locale 為 INSTALLED。
+- POST_NOTIFICATIONS：稽核發現 OnboardingScreen 在 33 以下仍可能 launch 請求（系統自動拒絕、不崩潰）；已修復 — 守衛移入 `core/common` 的 `NotificationPermissionCompat` 並補單元測試（a13c765 起，CI 綠）。
+- READ_MEDIA_IMAGES/VIDEO/AUDIO 已宣告於 manifest；LegacyStoragePermissionBridge 把舊客體的 READ_EXTERNAL_STORAGE 翻譯為 READ_MEDIA_*（含 VISUAL_USER_SELECTED），有單元測試 — 靜態通過。
+- 未使用 Photo Picker API（無 PickVisualMedia），客體媒體存取走 SAF/權限路徑，13 真機驗證檔案選擇即可。
+- 待真機（Sit 已有 Android 13 裝置）：安裝/啟動、客體登入、通知權限流程、locale proxy INSTALLED、STORAGE_IDENTITY 診斷、檔案選擇。
+
+## Android 14 靜態稽核（2027-01-01，本分支）
+- UPSIDE_DOWN_CAKE 守衛 3 處核對通過：`overrideActivityTransition`（GuestLaunchSplashActivity）34+ 用新 API、以下退回 `overridePendingTransition`；AttributionSource `pid`（TypeBasedArgRewriter、GuestContextIdentityPatcher）34+ 才讀寫、以下跳過，`deviceId` 另守衛 35+。
+- 部分媒體存取：`READ_MEDIA_VISUAL_USER_SELECTED` 已宣告於 manifest；LegacyStoragePermissionBridge 翻譯含此權限，`visualUserSelectedGrantedProvider` 以 `checkSelfPermission` 查詢（34 以下權限不存在、回 denied，不崩潰）— 靜態通過，14 真機驗證部分授權路徑。
+- 前景服務類型：稽核發現真問題 — `StubServiceForegroundNotifier` 無條件以 `FOREGROUND_SERVICE_TYPE_SPECIAL_USE`（API 34 才有的 type；manifest `foregroundServiceType="specialUse"` 在 30–33 解析為無 type）呼叫三參數 `startForeground`，API 30–33 可能因 type 非宣告子集被拒，stub 未晉升前景而暴露於 FGS 啟動逾時。已修復：守衛集中至 `core/common` 的 `ForegroundServiceCompat`（有單元測試），34 以下改用兩參數 `startForeground`。
+- `DETECT_SCREEN_CAPTURE` 僅 manifest 宣告，客體路徑有 Phase4BinderHardeningTest 覆蓋 SecurityException 降級。
+- 待真機（Sit 已有 Android 14 裝置）：安裝/啟動、客體登入、部分媒體授權、客體前景服務（stub 晉升）、STORAGE_IDENTITY 診斷。

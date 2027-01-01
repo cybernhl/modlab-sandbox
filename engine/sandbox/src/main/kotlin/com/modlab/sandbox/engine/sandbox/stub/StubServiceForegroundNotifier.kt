@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.pm.ServiceInfo
 import android.util.Log
+import com.modlab.sandbox.core.common.compat.ForegroundServiceCompat
 
 /**
  * Bridges the guest's `Context.startForegroundService()` contract to the host stub Service.
@@ -27,11 +28,19 @@ internal object StubServiceForegroundNotifier {
             ensureChannel(hostService)
             val notification = buildNotification(hostService)
             val notificationId = NOTIFICATION_ID_BASE + slotIndex.coerceAtLeast(0)
-            hostService.startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
+            if (ForegroundServiceCompat.supportsSpecialUseType()) {
+                hostService.startForeground(
+                    notificationId,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                // API 30-33 do not know the specialUse type declared in the
+                // manifest; the two-argument form promotes without a type bit
+                // the system would reject. See ForegroundServiceCompat.
+                @Suppress("DEPRECATION")
+                hostService.startForeground(notificationId, notification)
+            }
         }.onFailure { cause ->
             Log.w(TAG, "Failed to promote stub service slot=$slotIndex", cause)
         }
