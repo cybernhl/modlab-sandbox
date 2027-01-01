@@ -130,7 +130,7 @@ jobs:
             echo "--- lint errors ---"
             find "$GITHUB_WORKSPACE" -name "lint-results-debug.txt" -path "*lint_intermediate_text_report*" -exec grep -hE "Error: " {} + 2>/dev/null | head -n 120 || true
             echo "--- spotless diff ---"
-            grep -hE "^(\+\+\+|---|@@|\+[^+]|-[^-])" /tmp/gradle-verify.log 2>/dev/null | head -n 240 || true
+            awk '/had format violations/{flag=1} flag{print} /spotlessApply.*to fix/{flag=0}' /tmp/gradle-verify.log 2>/dev/null | head -n 300 || true
             echo "--- gradle-verify tail ---"
             tail -n 300 /tmp/gradle-verify.log 2>/dev/null || echo "(no verify log)"
             echo "--- gradle-assemble tail ---"

@@ -17,7 +17,6 @@ import android.os.Environment
  * Version branching for broad storage access lives here only.
  */
 object StorageAccessCompat {
-
     val legacyStoragePermissions: Array<String> = arrayOf(
         Manifest.permission.READ_EXTERNAL_STORAGE,
         Manifest.permission.WRITE_EXTERNAL_STORAGE,

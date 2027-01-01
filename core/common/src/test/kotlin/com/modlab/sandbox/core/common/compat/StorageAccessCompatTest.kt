@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class StorageAccessCompatTest {
-
     @Test
     fun `all-files access exists only from API 30`() {
         assertFalse(StorageAccessCompat.supportsAllFilesAccess(Build.VERSION_CODES.Q))
