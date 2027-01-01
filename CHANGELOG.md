@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0l] - 2027-01-02
+
+### 客體常用權限宣告深挖稽核：補電話/SMS/生物辨識等漏宣告
+- 發現真問題：權限檢查改寫為 host 身分後交真系統回答，host 未宣告的權限對所有客體直接自動拒絕。逐一核對 dangerous 與客體常用 normal 權限，整組漏宣告：電話/SMS/帳號（`READ_PHONE_NUMBERS`、`CALL_PHONE`、`ANSWER_PHONE_CALLS`、`READ_CALL_LOG`、`WRITE_CALL_LOG`、`USE_SIP`、`com.android.voicemail.permission.ADD_VOICEMAIL`、`SEND_SMS`/`RECEIVE_SMS`/`READ_SMS`/`RECEIVE_WAP_PUSH`/`RECEIVE_MMS`、`GET_ACCOUNTS`）與生物辨識/NFC 等 normal 權限（`USE_BIOMETRIC`/`USE_FINGERPRINT`、`NFC`、`CHANGE_WIFI_MULTICAST_STATE`、`ACCESS_NOTIFICATION_POLICY`、companion device、`RUN_USER_INITIATED_JOBS`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`、`com.android.alarm.permission.SET_ALARM` 等）。宣告不等於授權，dangerous 權限仍由使用者在 runtime 對話框以 host 身分核准。
+- 修復：host manifest 補齊上述宣告；lint ProtectedPermissions 查證 `READ_VOICEMAIL`/`WRITE_VOICEMAIL`、`HIDE_NON_SYSTEM_OVERLAY_WINDOWS`、`REQUEST_COMPANION_SELF_MANAGED` 為 system-only，不宣告。刻意不宣告 `REQUEST_INSTALL_PACKAGES`/`REQUEST_DELETE_PACKAGES`（繞過虛擬安裝）、`PACKAGE_USAGE_STATS`、`USE_EXACT_ALARM`、`HIGH_SAMPLING_RATE_SENSORS` 等，理由寫入 manifest 註解與規劃文件。
+- 已知缺口：`RECEIVE_BOOT_COMPLETED` 無開機派發機制、API 34 `android.permission.health.*` 待稽核、客體 VPN/無障礙等特殊 service 需專用 stub，皆記錄於 `docs/ANDROID12_14_10_PLAN.md`。
+- 待 Sit 真機驗證：客體請求 `READ_SMS`/`CALL_PHONE` 出現授權對話框、客體生物辨識可喚起（清單共通項 15），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0k] - 2027-01-02
 
 ### 世代權限宣告深挖稽核：補四個漏宣告權限
