@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0f] - 2027-01-01
+
+### Android 13/14 靜態稽核與前景服務修復
+- Android 13（API 33）靜態稽核完成：TIRAMISU 守衛逐一核對通過、LocaleManagerProxy 門檻 33 靜態通過（INSTALLED 待真機）；Onboarding 的 POST_NOTIFICATIONS 請求在 API 30–32 不再 launch，守衛移入 `NotificationPermissionCompat` 並補單元測試。
+- Android 14（API 34）靜態稽核完成：UPSIDE_DOWN_CAKE 守衛（overrideActivityTransition、AttributionSource pid）與部分媒體存取路徑核對通過。
+- 修復：`StubServiceForegroundNotifier` 在 API 30–33 改用兩參數 `startForeground`——specialUse 前景服務類型是 API 34 才有的 type，舊系統 manifest 解析為無 type，三參數呼叫可能被拒導致 stub 未晉升前景；守衛集中至 `ForegroundServiceCompat` 並補單元測試。
+- 待 Sit 以 Android 13/14 真機驗證：安裝/啟動、客體登入、通知權限、locale proxy、部分媒體授權、客體前景服務、STORAGE_IDENTITY 診斷。
+
+---
+
 ## [1.4.0e] - 2027-01-01
 
 ### Android 11 真機修復（第三輪，Redmi K20 Pro / API 30）
