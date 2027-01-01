@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0i] - 2027-01-01
+
+### Android 10 深挖稽核：activity_client 門檻修正
+- 發現真問題：`ActivityClient` / `IActivityClientController` 是 Android 11（API 30）世代拆出的類，API 29 不存在（矩陣原寫「≤29」錯誤）；且 `ActivityClientProxy` 覆寫 `install()` 繞過 `minApiLevel` 檢查，API 29 會回 FAILED 而非 DEGRADED。
+- 修復：門檻檢查抽為共用 `degradedBelowMinApiLevel()`（改用可注入的 `BinderContext.deviceSdkInt`），三個覆寫 `install()` 的 proxy 都先檢查，`activity_client` 門檻設 API 30；有單元測試。API 29 降級影響：lifecycle listener 與 moveActivityTaskToBack 改寫不可用，setTaskDescription 仍由 ActivityTaskManagerProxy 覆蓋。
+- 新增真機清單 `docs/DEVICE_TEST_10_13_14.md`（共通 9 項 + Android 10/13/14 專屬項與預期 proxy 狀態）。
+- 待 Sit 真機驗證：Android 10/13/14 以本版依清單實測並回傳診斷 JSON（特別確認 API 29 上 `activity_client`/`locale` 為 DEGRADED、`permissionmgr` 狀態）；Android 12 裝置待找。真機未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0h] - 2027-01-01
 
 ### Android 10 靜態支援（minSdk 29）
