@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0k] - 2027-01-02
+
+### 世代權限宣告深挖稽核：補四個漏宣告權限
+- 發現真問題：逐世代核對 host manifest，`UWB_RANGING`（API 31）、`NEARBY_WIFI_DEVICES`（API 33）、`BODY_SENSORS_BACKGROUND`（API 33）、`USE_FULL_SCREEN_INTENT`（API 34 起 special app access）未宣告；客體以 host 身分請求時系統直接自動拒絕，Wi-Fi Aware/P2P、UWB 測距、背景身體感測、來電/鬧鐘全螢幕通知的授權路徑不存在。
+- 修復：host manifest 補齊四個宣告（`NEARBY_WIFI_DEVICES` 不加 `neverForLocation`，比照 `BLUETOOTH_SCAN`）；舊系統未知權限自動忽略。`HIGH_SAMPLING_RATE_SENSORS` 維持不宣告，避免 health FGS 前置條件無感測授權即通過。
+- 待 Sit 真機驗證：Android 13 客體請求 `NEARBY_WIFI_DEVICES` 出現授權對話框（清單 14b）；Android 14 客體全螢幕通知鎖屏接管（清單 14c），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0j] - 2027-01-02
 
 ### Android 14 深挖稽核：客體前景服務 type
