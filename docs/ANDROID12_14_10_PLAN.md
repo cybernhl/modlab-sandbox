@@ -18,19 +18,19 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [x] TIRAMISU 守衛 11 處核對（通知權限、typed parcelable、registerReceiver 旗標、TaskDescription.Builder、PackageManager flags 物件）
 - [x] LocaleManagerProxy 門檻 33 啟用驗證（API 30/31/32 為 DEGRADED；靜態通過，INSTALLED 待真機）
 - [x] Per-app language、photo picker（客體媒體存取路徑）：未使用 Photo Picker API，客體媒體存取走 SAF/權限路徑；READ_MEDIA_* 已宣告、LegacyStoragePermissionBridge 翻譯舊權限（有單元測試）
-- [ ] 真機驗證（Sit 已有 Android 13 裝置，待以 v1.4.0g 實測）
+- [ ] 真機驗證（Sit 已有 Android 13 裝置，待以 v1.4.0h 實測）
 
 ## Android 14（API 34）
 - [x] UPSIDE_DOWN_CAKE 守衛核對（overrideActivityTransition、AttributionSource pid）
 - [x] 部分媒體存取 READ_MEDIA_VISUAL_USER_SELECTED、前景服務類型強制
-- [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0g 實測）
+- [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0h 實測）
 
 ## Android 10（API 29）— 最大一跳
 - [x] minSdk 30→29，native 平台隨之降至 API 29（自有 .so 由 CI 以 API 29 sysroot 連結；預編譯 LSPlant/ShadowHook 載入待真機）
 - [x] Scoped storage 過渡期行為（requestLegacyExternalStorage + WRITE_EXTERNAL_STORAGE maxSdk 29、Environment 路徑語意與 API 30 不同）
 - [x] Binder 簽名矩陣往下加 API 29（proxy 預設門檻降至 29、locale 維持 33）；hidden API greylist 差異待真機診斷
 - [ ] Dark theme / gesture nav 客體相容（靜態無 API 30+ 專屬呼叫，待真機確認）
-- [ ] 真機驗證（Sit 已有 Android 10 裝置，待里程碑 APK 實測）
+- [ ] 真機驗證（Sit 已有 Android 10 裝置，待以 v1.4.0h 實測）
 
 ## Android 13 靜態稽核（2027-01-01，feat/android13-api33 + 本分支修復）
 - TIRAMISU 守衛逐一核對通過：typed `getParcelableExtra`（SandboxPackageInstallModels、GuestPackageInstallInterceptor、SandboxIpcPayloadCodec 的 SharedMemory）皆 33+ 用新簽名、以下走 deprecated 舊簽名；`RECEIVER_NOT_EXPORTED`/`RECEIVER_EXPORTED`（ModLabApplication、StaticReceiverRegistrar）33+ 帶旗標、以下舊簽名；`TaskDescription.Builder`（GuestTaskDescriptionPatcher）33 以下退回 deprecated 建構子；PackageManagerCompat flags 物件 33+、以下 int 多載。

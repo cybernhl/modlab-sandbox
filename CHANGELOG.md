@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0h] - 2027-01-01
+
+### Android 10 靜態支援（minSdk 29）
+- minSdk 30→29，支援範圍擴至 Android 10–17+（API 29–37）；Binder proxy 預設門檻同步降至 API 29，locale proxy 維持 API 33 門檻、API 29–32 明確 DEGRADED。
+- 儲存路徑分代：新增 `StorageAccessCompat`——API 30+ 用全檔案存取，API 29 無此機制，改以 legacy `WRITE_EXTERNAL_STORAGE`（maxSdk 29）+ `requestLegacyExternalStorage` 授權；onboarding/settings 在 API 29 改發 runtime 權限請求，不開不存在的全檔案存取設定頁。
+- `LegacyStoragePermissionBridge` 三世代分流：API 29 原生直通 READ/WRITE（不再誤翻成不存在的 `READ_MEDIA_*`）、API 30–32 只橋接已移除的 WRITE、API 33+ 維持媒體權限翻譯；皆有單元測試。
+- API 30 符號守衛：exit-reason 歷史（`getHistoricalProcessExitReasons` / `ApplicationExitInfo`）與 `InstallSourceInfo` 在 API 29 直接降級，不載入不存在的類別。
+- 待 Sit 真機驗證：Android 10 以本版實測（安裝/啟動、客體登入、legacy 儲存授權、診斷 `androidSdkInt`/`binder.services`/`STORAGE_IDENTITY`、dark theme / gesture nav）；Android 13/14 亦可以本版取代 v1.4.0g 補測；Android 12 裝置待找。真機未驗證前不宣稱 Android 10 客體可用。
+
+---
+
 ## [1.4.0g] - 2027-01-01
 
 ### Android 12 靜態稽核與精確鬧鐘修復
