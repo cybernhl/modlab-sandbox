@@ -164,12 +164,21 @@ abstract class GenerateStubManifestTask : DefaultTask() {
         extra: String = "",
         theme: String = "@style/Theme.ModLab.StubLaunch",
     ): String =
+        // supportsPictureInPicture/resizeableActivity: the system ActivityRecord
+        // carries the stub's ActivityInfo, so without these declarations no guest
+        // could ever enter picture-in-picture (enterPictureInPictureMode is
+        // rejected when the manifest flag is absent) or split-screen, whatever
+        // its own manifest declares. The shared configChanges already covers
+        // screenSize|smallestScreenSize|screenLayout|orientation, so PiP and
+        // multi-window transitions do not recreate the guest activity. PiP is
+        // still gated by the per-app AppOps toggle under the host identity.
         """        <activity android:name="com.modlab.sandbox.engine.sandbox.stub.$suffix" """ +
             """android:exported="false" android:process="$proc" """ +
             """android:label="$slotLabel" """ +
             """android:taskAffinity="$taskAffinity" """ +
             """android:theme="$theme" """ +
             """android:hardwareAccelerated="true" """ +
+            """android:supportsPictureInPicture="true" android:resizeableActivity="true" """ +
             """android:excludeFromRecents="false" android:autoRemoveFromRecents="true" """ +
             extra +
             """android:configChanges="$configChanges" />"""

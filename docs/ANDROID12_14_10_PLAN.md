@@ -97,3 +97,9 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - 刻意不宣告（已寫入 manifest 註解）：`REQUEST_INSTALL_PACKAGES`/`REQUEST_DELETE_PACKAGES`（客體可安裝/移除真實套件、繞過虛擬安裝）、`PACKAGE_USAGE_STATS`（host 身分讀全裝置使用紀錄）、`USE_EXACT_ALARM`（政策受限）、`HIGH_SAMPLING_RATE_SENSORS`（見 FGS health 前置條件）、`WRITE_SMS`/`READ_BLOCKED_NUMBERS`（signature|appop，僅預設 app 角色）、`PROCESS_OUTGOING_CALLS`（API 29 已棄用，支援範圍內無作用）。
 - 已知缺口（未修，待設計）：`RECEIVE_BOOT_COMPLETED` 未宣告且無開機派發機制，客體開機廣播不會觸發，單補宣告無作用；API 34 `android.permission.health.*`（Health Connect）整組權限待另行稽核；客體 VPN/無障礙/autofill/通知監聽等特殊 service 需專用 stub service（`BIND_VPN_SERVICE` 等）與系統設定啟用，不屬 manifest 權限宣告可解。
 - 待真機：任一版本客體請求 `READ_SMS`/`CALL_PHONE` 出現授權對話框而非直接拒絕；客體生物辨識解鎖（BiometricPrompt）可喚起；清單共通項 15。未驗證前不宣稱通過。
+
+## 客體 PiP / 多視窗 stub 宣告稽核（2027-01-02，本分支）
+- 發現真問題：系統 ActivityRecord 帶的是 stub activity 的 ActivityInfo，而 `StubManifestGeneratorPlugin` 生成的 stub activity 未宣告 `supportsPictureInPicture`，客體（影音/通話 app）呼叫 `enterPictureInPictureMode()` 會被系統拒絕，不論客體自己 manifest 是否宣告 PiP；程式碼中也無任何 PiP 處理。API 31+ 的 auto-enter（`setAutoEnterEnabled`）同樣以 manifest 旗標為前提。
+- 修復：全部 stub activity（含 lane、landscape、translucent）補 `android:supportsPictureInPicture="true"` 與 `android:resizeableActivity="true"`（分割畫面/多視窗；targetSdk 35 原本預設可 resize，明確宣告避免 stub 層不確定性）。共用 `configChanges` 已含 `screenSize|smallestScreenSize|screenLayout|orientation`，PiP/多視窗轉換不會 recreate 客體 activity。
+- 邊界：PiP 仍受 host 身分的 per-app AppOps 開關（系統設定「子母畫面」）管制，使用者可關閉；客體未宣告 PiP 卻主動呼叫 API 屬客體自身行為，沙盒不代為攔截。未宣告 PiP 的客體不會被系統自動縮小（auto-enter 需客體自行設定 params）。
+- 待真機：任一版本以支援 PiP 的客體（影音播放）按 Home 驗證進入子母畫面、點按還原不 recreate；分割畫面拖放客體可 resize。清單共通項 16。未驗證前不宣稱通過。
