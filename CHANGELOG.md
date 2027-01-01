@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0g] - 2027-01-01
+
+### Android 12 靜態稽核與精確鬧鐘修復
+- Android 12（API 31/32）靜態稽核完成：S 守衛（dynamic color、AttributionSource、BackgroundServiceStartNotAllowedException 以類名比對）、藍牙權限分版（legacy maxSdk 30 + SCAN/CONNECT/ADVERTISE）、core-splashscreen 回溯、Binder 矩陣 31/32（locale 仍 DEGRADED）逐一核對通過。
+- 修復：host manifest 補宣告 `SCHEDULE_EXACT_ALARM`——先前未宣告，API 31+ 客體永遠無法被授權精確鬧鐘，AlarmManagerProxy 只能降級。授權需使用者在系統設定「鬧鐘與提醒」開啟。
+- 待 Sit 真機驗證：Android 13/14 以本版實測（取代 v1.4.0f）；Android 12 裝置待找，屆時補測精確鬧鐘與藍牙權限。
+
+---
+
 ## [1.4.0f] - 2027-01-01
 
 ### Android 13/14 靜態稽核與前景服務修復
