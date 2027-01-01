@@ -22,17 +22,15 @@ object StorageAccessCompat {
         Manifest.permission.WRITE_EXTERNAL_STORAGE,
     )
 
-    fun supportsAllFilesAccess(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
-        sdkInt >= Build.VERSION_CODES.R
+    fun supportsAllFilesAccess(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.R
 
     fun requiresLegacyStoragePermissions(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         sdkInt in 1 until Build.VERSION_CODES.R
 
-    fun isBroadStorageAccessGranted(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-        }
+    fun isBroadStorageAccessGranted(context: Context): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    }
 }
