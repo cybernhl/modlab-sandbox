@@ -185,8 +185,9 @@ class ActivityClientProxy(
         return invocation.proceed()
     }
 
-    override fun install(): BinderHookResult {
-        degradedBelowMinApiLevel()?.let { return it }
+    override fun install(): BinderHookResult = degradedBelowMinApiLevel() ?: installFromSingleton()
+
+    private fun installFromSingleton(): BinderHookResult {
         val controllerResult = singletonAdapter.getController()
         if (controllerResult is AppResult.Failure) return failFromResult(controllerResult)
         val originalController = (controllerResult as AppResult.Success).data

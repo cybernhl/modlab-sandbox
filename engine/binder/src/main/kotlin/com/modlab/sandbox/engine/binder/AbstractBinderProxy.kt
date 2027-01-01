@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Subclasses declare [serviceName] (and [stubClassName] for standard `ServiceManager` services)
  * and register type-based [MethodInterceptor]s without hardcoding parameter indices.
  */
+@Suppress("TooManyFunctions")
 abstract class AbstractBinderProxy(
     val serviceName: String,
     protected val binderContext: BinderContext,
@@ -65,9 +66,6 @@ abstract class AbstractBinderProxy(
         get() = interceptors.keys.toSet()
 
     /**
-     * Installs this proxy into `ServiceManager.sCache` (or a service-specific hook point).
-     */
-    /**
      * Explicit degradation when the device predates this service, or `null` when installation
      * may proceed. Subclasses overriding [install] must consult this first; otherwise a service
      * that does not exist yet on the device surfaces as a hard failure instead of a degradation.
@@ -86,6 +84,9 @@ abstract class AbstractBinderProxy(
         )
     }
 
+    /**
+     * Installs this proxy into `ServiceManager.sCache` (or a service-specific hook point).
+     */
     open fun install(): BinderHookResult {
         degradedBelowMinApiLevel()?.let { return it }
         val stubClass = stubClassName
