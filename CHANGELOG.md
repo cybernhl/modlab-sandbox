@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0m] - 2027-01-02
+
+### 客體 PiP / 多視窗：stub activity 補宣告
+- 發現真問題：系統 ActivityRecord 帶的是 stub activity 的 ActivityInfo，stub 未宣告 `supportsPictureInPicture`，客體（影音/通話 app）呼叫 `enterPictureInPictureMode()` 會被系統拒絕，不論客體自己 manifest 是否宣告 PiP；API 31+ auto-enter 同樣以該旗標為前提。
+- 修復：全部 stub activity（含 lane、landscape、translucent）補 `android:supportsPictureInPicture="true"` 與 `android:resizeableActivity="true"`；共用 `configChanges` 已含 `screenSize|smallestScreenSize|screenLayout|orientation`，PiP/分割畫面轉換不 recreate 客體。PiP 仍受 host 身分 per-app AppOps 開關管制。
+- 待 Sit 真機驗證：支援 PiP 的客體播放中按 Home 進入子母畫面、還原不 recreate；分割畫面可 resize（清單共通項 16），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0l] - 2027-01-02
 
 ### 客體常用權限宣告深挖稽核：補電話/SMS/生物辨識等漏宣告
