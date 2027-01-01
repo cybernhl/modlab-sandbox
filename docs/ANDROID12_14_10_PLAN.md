@@ -8,7 +8,7 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 
 ## Android 12（API 31/32）
 - [x] 靜態稽核：S 守衛 5 處（dynamic color、AttributionSource、BackgroundServiceStartNotAllowed、storage identity 相關）逐一核對 API 31/32 行為
-- [ ] Manifest exported 已全數標註（API 31 強制）— 已確認
+- [x] Manifest exported 已全數標註（API 31 強制）— 已確認
 - [x] 精確鬧鐘 SCHEDULE_EXACT_ALARM、藍牙 BLUETOOTH_CONNECT/SCAN 權限路徑（客體請求時 proxy 行為）
 - [x] Splash screen API 31 行為（客體啟動畫面）
 - [x] Binder 矩陣 API 31/32 欄位核對（docs/BINDER_API_MATRIX.md）
@@ -26,11 +26,11 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - [ ] 真機驗證（Sit 已有 Android 14 裝置，待以 v1.4.0g 實測）
 
 ## Android 10（API 29）— 最大一跳
-- [ ] minSdk 30→29，native 平台隨之降至 API 29（.so 符號稽核重跑）
-- [ ] Scoped storage 過渡期行為（requestLegacyExternalStorage、Environment 路徑語意與 API 30 不同）
-- [ ] Binder 簽名矩陣往下加 API 29 欄位；hidden API greylist 差異
-- [ ] Dark theme / gesture nav 客體相容
-- [ ] 真機驗證（待裝置）
+- [x] minSdk 30→29，native 平台隨之降至 API 29（自有 .so 由 CI 以 API 29 sysroot 連結；預編譯 LSPlant/ShadowHook 載入待真機）
+- [x] Scoped storage 過渡期行為（requestLegacyExternalStorage + WRITE_EXTERNAL_STORAGE maxSdk 29、Environment 路徑語意與 API 30 不同）
+- [x] Binder 簽名矩陣往下加 API 29（proxy 預設門檻降至 29、locale 維持 33）；hidden API greylist 差異待真機診斷
+- [ ] Dark theme / gesture nav 客體相容（靜態無 API 30+ 專屬呼叫，待真機確認）
+- [ ] 真機驗證（Sit 已有 Android 10 裝置，待里程碑 APK 實測）
 
 ## Android 13 靜態稽核（2027-01-01，feat/android13-api33 + 本分支修復）
 - TIRAMISU 守衛逐一核對通過：typed `getParcelableExtra`（SandboxPackageInstallModels、GuestPackageInstallInterceptor、SandboxIpcPayloadCodec 的 SharedMemory）皆 33+ 用新簽名、以下走 deprecated 舊簽名；`RECEIVER_NOT_EXPORTED`/`RECEIVER_EXPORTED`（ModLabApplication、StaticReceiverRegistrar）33+ 帶旗標、以下舊簽名；`TaskDescription.Builder`（GuestTaskDescriptionPatcher）33 以下退回 deprecated 建構子；PackageManagerCompat flags 物件 33+、以下 int 多載。
@@ -54,3 +54,10 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - Splash：host 用 core-splashscreen 回溯（Theme.SplashScreen + postSplashScreenTheme），API 31 系統 splash 與回溯層共存；客體啟動畫面為自有 GuestLaunchSplashActivity，不依賴客體 target 的系統 splash 行為。
 - Binder 矩陣 31/32：locale proxy 門檻 33，31/32 為 DEGRADED 跳過（與 30 相同）；其餘 proxy minApiLevel 30，Stub runtime 反射跟隨裝置簽名，AttributionSource 參數 31+ 起出現並由改寫層處理。矩陣文件無需新增欄位，31/32 差異即上述兩點。
 - 待真機（Android 12 裝置待找）：安裝/啟動/客體登入、精確鬧鐘授權後 setExact、藍牙 runtime 權限、STORAGE_IDENTITY 診斷。
+
+## Android 10 靜態稽核（2027-01-01，本分支）
+- `minSdk 30→29`：`ProjectConfig.MIN_SDK=29`，Binder proxy 預設門檻同步降至 API 29（locale 維持 33 明確降級）；自有 native 隨 AGP 以 API 29 平台連結，預編譯 LSPlant/ShadowHook 的實際載入待真機。
+- 儲存發現真問題：`Environment.isExternalStorageManager()`（API 30+）在 onboarding/settings 無守衛直呼，API 29 會 `NoSuchMethodError`；已收進 `core/common` 的 `StorageAccessCompat`（有單元測試），API 29 改查 legacy `WRITE_EXTERNAL_STORAGE` 授權，onboarding/settings 在 API 29 改發 runtime 權限請求而非全檔案存取設定頁（該設定頁 API 30 才存在）。
+- Manifest：補 `WRITE_EXTERNAL_STORAGE`（maxSdk 29）與 `requestLegacyExternalStorage=true`（API 30+ target 35 時被系統忽略，不影響既有行為）；`MANAGE_EXTERNAL_STORAGE`/`QUERY_ALL_PACKAGES`/`SCHEDULE_EXACT_ALARM` 等 API 30+ 權限在 API 29 為未知權限自動忽略。
+- Legacy storage bridge 改為裝置世代分流：API 29 原生 READ/WRITE 直通（先前會誤翻成不存在的 `READ_MEDIA_*` 而必被拒）、API 30–32 只橋接已移除的 WRITE→READ/全檔案存取（先前同樣誤翻 READ_MEDIA）、API 33+ 維持 READ_MEDIA 翻譯；三種模式皆有單元測試。
+- 待真機（Sit 已有 Android 10 裝置）：安裝/啟動、客體登入、binder.services 逐 proxy 狀態（locale 應 DEGRADED）、legacy 儲存授權流程、STORAGE_IDENTITY 診斷、dark theme/gesture nav。

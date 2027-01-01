@@ -1,5 +1,6 @@
 package com.modlab.sandbox.engine.binder
 
+import android.os.Build
 import com.modlab.sandbox.core.error.EngineError
 
 /**
@@ -15,12 +16,14 @@ data class BinderContext(
     val guestProcessName: String = guestPackageName,
     val slotIndex: Int = UNSET_SLOT,
     val guestTargetSdkVersion: Int = UNSET_TARGET_SDK,
+    val deviceSdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     /**
      * Returns `true` when the guest targets API 32 or lower and therefore expects legacy
      * `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` runtime permission semantics.
+     * How those semantics map depends on [deviceSdkInt]; see LegacyStoragePermissionBridge.
      */
-    val requiresLegacyStoragePermissionBridge: Boolean
+    val isLegacyStorageGuest: Boolean
         get() = guestTargetSdkVersion in 1..LEGACY_STORAGE_MAX_TARGET_SDK
 
     /**

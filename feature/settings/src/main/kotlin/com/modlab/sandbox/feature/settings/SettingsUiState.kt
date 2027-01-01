@@ -59,7 +59,7 @@ data class SettingsUiState(
             RuntimeEnvironmentSpec(
                 id = RuntimeSpecId.ANDROID_BASELINE,
                 title = "系统运行基线",
-                value = "Android 11–17+ (minSdk 30)",
+                value = "Android 10–17+ (minSdk 29)",
                 detail = "现代 Android API 35–37+ 沙盒适配",
             ),
             RuntimeEnvironmentSpec(

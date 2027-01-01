@@ -6,7 +6,7 @@
 
 ## 1. 绝对架构红线（违反即拒绝合并）
 
-1. **系统与 ABI 红线**：支持 **Android 11–17+**（`minSdk = 30`、`compileSdk = 37`、`targetSdk = 35`，見 `docs/ANDROID11_SUPPORT_PLAN.md`），仅支持 **`arm64-v8a`**。版本分支（`Build.VERSION.SDK_INT`）只准集中在 compat 層與 engine 簽名適配層，業務碼禁止散落；严禁引入 `armeabi-v7a` 兼容代码。
+1. **系统与 ABI 红线**：支持 **Android 10–17+**（`minSdk = 29`、`compileSdk = 37`、`targetSdk = 35`，見 `docs/ANDROID11_SUPPORT_PLAN.md`、`docs/ANDROID12_14_10_PLAN.md`），仅支持 **`arm64-v8a`**。版本分支（`Build.VERSION.SDK_INT`）只准集中在 compat 層與 engine 簽名適配層，業務碼禁止散落；严禁引入 `armeabi-v7a` 兼容代码。
 2. **16KB Page Size 红线**：所有 Native `.so` 必须启用 `-Wl,-z,max-page-size=16384` 与 `-fvisibility=hidden`，禁止引入未对齐的预编译二进制库；LSPlant 固定使用 16KB 对齐版本 `org.lsposed.lsplant:lsplant-standalone:6.4-afa9007`，且 C++ STL 统一使用 `c++_static`。
 3. **Hook 技术栈红线**：
    - **ART Hook / Xposed 层**：统一基于 **LSPlant（`6.4-afa9007`）+ ShadowHook** + `.gnu_debugdata` MiniDebugInfo 符号索引 + **`libxposed API 102`（`102.0.0`）**（外加 `sdk:hook-dsl`），并内置 `hasMatchingModules` 纯 Kotlin 懒加载快速路径（当客体无命中模块且启用 `lazyLoadXposedRuntime` 时，完全跳过加载 `libmodlab_xposed.so` / `liblsplant.so` / `libshadowhook.so`，实现零 Hook 库内存痕迹）。

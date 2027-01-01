@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Base class for version-resilient JDK dynamic Binder proxies targeting Android 11-17+.
+ * Base class for version-resilient JDK dynamic Binder proxies targeting Android 10-17+.
  *
  * Subclasses declare [serviceName] (and [stubClassName] for standard `ServiceManager` services)
  * and register type-based [MethodInterceptor]s without hardcoding parameter indices.
@@ -28,7 +28,7 @@ abstract class AbstractBinderProxy(
      * First API level where the target system service exists. Below it, installation is
      * skipped as an explicit degradation instead of a failure (e.g. `locale` is API 33+).
      */
-    protected open val minApiLevel: Int = Build.VERSION_CODES.R
+    protected open val minApiLevel: Int = Build.VERSION_CODES.Q
     protected open val defaultRewriteOptions: RewriteOptions = RewriteOptions.DEFAULT
 
     private val interceptors = ConcurrentHashMap<String, MethodInterceptor>()

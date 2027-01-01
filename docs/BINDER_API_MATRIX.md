@@ -1,6 +1,6 @@
 # Binder Proxy API 矩陣（Phase 3）
 
-目的：逐服務記錄 API 30 / 31 / 33 / 35 的可用性與降級方式，配合
+目的：逐服務記錄 API 29 / 30 / 31 / 33 / 35 的可用性與降級方式，配合
 `docs/ANDROID11_SUPPORT_PLAN.md` Phase 3。狀態欄只寫已驗證事實；未在真機
 驗證者標「待真機」，不假裝通過。
 
@@ -11,7 +11,7 @@
   介面方法再生成 DEX，因此 AIDL 方法增減（30→35）自動跟隨裝置簽名，
   不需要逐版本 Stub 類。風險不在簽名表，而在 interceptor 參照的方法名/
   參數型別與反射欄位名在舊版是否存在。
-- **API 門檻降級**：`AbstractBinderProxy.minApiLevel`（預設 API 30）；
+- **API 門檻降級**：`AbstractBinderProxy.minApiLevel`（預設 API 29）；
   裝置低於門檻時 `install()` 直接回 `Degraded` 並記錄診斷，不嘗試安裝。
   邊界邏輯 `isBelowMinApiLevel()` 有 JVM 單元測試
   （`ApiGatedServiceDegradationTest`）。
@@ -22,30 +22,30 @@
 
 | service | Stub | 服務存在自 | minApiLevel | 備註 |
 |---|---|---|---|---|
-| activity | IActivityManager | ≤30 | 30 | 待真機 |
-| activity_task | IActivityTaskManager | ≤30（29 起） | 30 | 待真機 |
-| activity_client | IActivityClientController | ≤30 | 30 | 待真機 |
-| package | IPackageManager | ≤30 | 30 | `ActivityThread.sPackageManager` 反射更新；flags 物件 API 33+ 已由 compat 層處理 |
-| package_installer | （經 package 取得） | ≤30 | 30 | 待真機 |
-| permissionmgr | IPermissionManager | ≤30（PermissionManagerService 於 Android 10 世代建立） | 30 | `ActivityThread.sPermissionManager` 欄位在 API 30 是否存在待真機確認；缺失時 onPostInstall 回 Degraded 警告、不擋安裝 |
-| appops | IAppOpsService | ≤30 | 30 | AttributionSource 參數 API 31+，30 走舊路徑 |
-| mount | IStorageManager | ≤30 | 30 | 待真機 |
-| content | IContentService | ≤30 | 30 | 待真機 |
-| notification | INotificationManager | ≤30 | 30 | POST_NOTIFICATIONS 為 API 33+ 權限，權限流程已分版 |
-| window | IWindowManager | ≤30 | 30 | 待真機 |
-| jobscheduler | IJobScheduler | ≤30 | 30 | 待真機 |
-| user | IUserManager | ≤30 | 30 | 待真機 |
-| connectivity | IConnectivityManager | ≤30 | 30 | 待真機 |
-| uri_grants | IUriGrantsManager | ≤30 | 30 | 待真機 |
-| shortcut | IShortcutService | ≤30 | 30 | 待真機 |
-| wifi | IWifiManager | ≤30 | 30 | BLUETOOTH_* 權限 API 31+ 已分版 |
-| appwidget | IAppWidgetService | ≤30 | 30 | 待真機 |
-| autofill | IAutoFillManager | ≤30（26 起） | 30 | 待真機 |
-| input_method | IInputMethodManager | ≤30 | 30 | 待真機 |
-| alarm | IAlarmManager | ≤30 | 30 | exact alarm 限制 API 31+（target 導向），待真機 |
-| locale | ILocaleManager | **33** | **33** | API 30–32 明確降級跳過（per-app locales 不存在） |
-| content_provider | （非 ServiceManager 服務） | ≤30 | 30 | 待真機 |
-| activity_thread_h | （Handler 攔截，非 Binder 服務） | ≤30 | 30 | 待真機 |
+| activity | IActivityManager | ≤29 | 29 | 待真機 |
+| activity_task | IActivityTaskManager | 29 起 | 29 | 待真機 |
+| activity_client | IActivityClientController | ≤29 | 29 | 待真機 |
+| package | IPackageManager | ≤29 | 29 | `ActivityThread.sPackageManager` 反射更新；flags 物件 API 33+ 已由 compat 層處理 |
+| package_installer | （經 package 取得） | ≤29 | 29 | 待真機 |
+| permissionmgr | IPermissionManager | ≤29（PermissionManagerService 於 Android 10 世代建立） | 29 | `ActivityThread.sPermissionManager` 欄位在 API 29/30 是否存在待真機確認；缺失時 onPostInstall 回 Degraded 警告、不擋安裝 |
+| appops | IAppOpsService | ≤29 | 29 | AttributionSource 參數 API 31+，29/30 走舊路徑 |
+| mount | IStorageManager | ≤29 | 29 | 待真機 |
+| content | IContentService | ≤29 | 29 | 待真機 |
+| notification | INotificationManager | ≤29 | 29 | POST_NOTIFICATIONS 為 API 33+ 權限，權限流程已分版 |
+| window | IWindowManager | ≤29 | 29 | 待真機 |
+| jobscheduler | IJobScheduler | ≤29 | 29 | 待真機 |
+| user | IUserManager | ≤29 | 29 | 待真機 |
+| connectivity | IConnectivityManager | ≤29 | 29 | 待真機 |
+| uri_grants | IUriGrantsManager | ≤29 | 29 | 待真機 |
+| shortcut | IShortcutService | ≤29 | 29 | 待真機 |
+| wifi | IWifiManager | ≤29 | 29 | BLUETOOTH_* 權限 API 31+ 已分版 |
+| appwidget | IAppWidgetService | ≤29 | 29 | 待真機 |
+| autofill | IAutoFillManager | 26 起 | 29 | 待真機 |
+| input_method | IInputMethodManager | ≤29 | 29 | 待真機 |
+| alarm | IAlarmManager | ≤29 | 29 | exact alarm 限制 API 31+（target 導向），待真機 |
+| locale | ILocaleManager | **33** | **33** | API 29–32 明確降級跳過（per-app locales 不存在） |
+| content_provider | （非 ServiceManager 服務） | ≤29 | 29 | 待真機 |
+| activity_thread_h | （Handler 攔截，非 Binder 服務） | ≤29 | 29 | 待真機 |
 
 次要服務由 `ServiceManagerFallbackHook` 在首次查詢時以
 `GenericPackageRewriteProxy` 自動包裝；Stub 類不存在時不包裝（原 binder
@@ -53,8 +53,8 @@
 
 ## 待真機驗證（Phase 5 輸入）
 
-1. API 30 裝置上逐 proxy 安裝狀態（Installed / Degraded / Failed）與診斷碼。
+1. API 29/30 裝置上逐 proxy 安裝狀態（Installed / Degraded / Failed）與診斷碼。
 2. `ActivityThread.sPermissionManager`、`mAttributionSource`（31+）等反射
-   欄位在 API 30 的缺失是否都走降級而非崩潰。
+   欄位在 API 29/30 的缺失是否都走降級而非崩潰。
 3. 客體啟動管線：scoped storage（30 強制）、package visibility（30）、
    exported 強制（31 target）、前景服務限制（31/34）。

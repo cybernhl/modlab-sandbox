@@ -2,6 +2,7 @@ package com.modlab.sandbox.engine.binder.proxies
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import com.modlab.sandbox.engine.binder.BinderContext
@@ -58,14 +59,16 @@ object AndroidPermissionIntentAdapter : PermissionIntentAdapter {
 
 /**
  * Generic compatibility bridge for legacy guests (`targetSdk <= 32`) running inside ModLab's
- * `targetSdk = 35` host process on Android 15-17+.
- *
- * On modern Android, requesting `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` on a
- * `targetSdk >= 33` host is silently auto-denied with no dialog. This bridge translates:
- * - Self permission checks -> `MANAGE_EXTERNAL_STORAGE` or any `READ_MEDIA_*` / partial access grant.
- * - Rationale checks -> `READ_MEDIA_IMAGES`.
- * - Outgoing `ACTION_REQUEST_PERMISSIONS` -> `READ_MEDIA_{IMAGES,VIDEO,AUDIO}`.
- * - Returning `ActivityResultItem` permission results -> original legacy permission names/results.
+ * `targetSdk = 35` host process. The mapping depends on the device API level:
+ * - API 29: `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` are native runtime
+ *   permissions (the host declares both and opts into legacy external storage), so
+ *   checks and requests pass through untouched. Translating them to `READ_MEDIA_*`
+ *   would target permissions that do not exist yet and always be denied.
+ * - API 30-32: `READ_EXTERNAL_STORAGE` is still native; `WRITE_EXTERNAL_STORAGE` no
+ *   longer exists, so write checks/requests bridge to the read grant or all-files access.
+ * - API 33+: requesting the legacy permissions on a `targetSdk >= 33` host is silently
+ *   auto-denied with no dialog, so checks/requests translate to `READ_MEDIA_*` /
+ *   partial access / all-files access, and results are restored to the legacy names.
  *
  * Guests with `targetSdk >= 33` (or unset) bypass this bridge completely with zero behavior change.
  */
@@ -84,6 +87,17 @@ class LegacyStoragePermissionBridge(
     private val pendingLock = Any()
     private val pendingRequests = ArrayDeque<PendingPermissionRequest>()
 
+    private enum class BridgeMode { NATIVE_LEGACY, SCOPED_LEGACY, MEDIA }
+
+    // SDK_INT is 0 in JVM unit tests; treat it as a modern device so the media
+    // translation path stays exercised against fakes.
+    private val bridgeMode: BridgeMode
+        get() = when (binderContext.deviceSdkInt) {
+            in 1..Build.VERSION_CODES.Q -> BridgeMode.NATIVE_LEGACY
+            in Build.VERSION_CODES.R..Build.VERSION_CODES.S_V2 -> BridgeMode.SCOPED_LEGACY
+            else -> BridgeMode.MEDIA
+        }
+
     fun hasPendingRequests(): Boolean = synchronized(pendingLock) { pendingRequests.isNotEmpty() }
 
     /**
@@ -95,28 +109,51 @@ class LegacyStoragePermissionBridge(
         invocation: InvocationContext,
         rewriteOptions: RewriteOptions = RewriteOptions.PACKAGE_AND_ATTRIBUTION_ONLY,
     ): Any? {
-        val permIndex = if (binderContext.requiresLegacyStoragePermissionBridge) {
+        val permIndex = if (binderContext.isLegacyStorageGuest) {
             invocation.args.indexOfFirst { it is String && it in LEGACY_STORAGE_PERMISSIONS }
         } else {
             -1
         }
-        return when {
-            permIndex < 0 || !isSelfPermissionCheck(invocation, permIndex) -> null
-            isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
-            else -> probeModernStoragePermissions(invocation, permIndex, rewriteOptions)
+        if (permIndex < 0 || !isSelfPermissionCheck(invocation, permIndex)) return null
+        val permission = invocation.args[permIndex] as String
+        return when (bridgeMode) {
+            // API 29 grants the legacy permissions natively; never translate them.
+            BridgeMode.NATIVE_LEGACY -> null
+            // API 30-32 still grants READ_EXTERNAL_STORAGE natively; only the
+            // removed WRITE_EXTERNAL_STORAGE needs bridging.
+            BridgeMode.SCOPED_LEGACY -> when {
+                permission == PERM_READ_EXTERNAL_STORAGE -> null
+                isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
+                else -> probeStoragePermissions(
+                    invocation,
+                    permIndex,
+                    rewriteOptions,
+                    listOf(PERM_READ_EXTERNAL_STORAGE),
+                )
+            }
+            BridgeMode.MEDIA -> when {
+                isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
+                else -> probeStoragePermissions(
+                    invocation,
+                    permIndex,
+                    rewriteOptions,
+                    MODERN_STORAGE_CHECK_PERMISSIONS,
+                )
+            }
         }
     }
 
-    private fun probeModernStoragePermissions(
+    private fun probeStoragePermissions(
         invocation: InvocationContext,
         permIndex: Int,
         rewriteOptions: RewriteOptions,
+        probePermissions: List<String>,
     ): Int {
         invocation.rewriteArgs(rewriteOptions)
         val originalPerm = invocation.args[permIndex]
         return try {
-            val granted = MODERN_STORAGE_CHECK_PERMISSIONS.any { modernPerm ->
-                invocation.args[permIndex] = modernPerm
+            val granted = probePermissions.any { probePerm ->
+                invocation.args[permIndex] = probePerm
                 invocation.proceed() == PackageManager.PERMISSION_GRANTED
             }
             if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
@@ -138,16 +175,26 @@ class LegacyStoragePermissionBridge(
     }
 
     /**
-     * Rewrites legacy storage permission arguments in `shouldShowRequestPermissionRationale` to
-     * `READ_MEDIA_IMAGES` for legacy guests.
+     * Rewrites legacy storage permission arguments in `shouldShowRequestPermissionRationale`
+     * to the permission that actually exists on this device (`READ_MEDIA_IMAGES` on
+     * API 33+, `READ_EXTERNAL_STORAGE` for write checks on API 30-32, untouched on API 29).
      */
     fun rewriteRationalePermissionArg(invocation: InvocationContext): Boolean {
-        if (!binderContext.requiresLegacyStoragePermissionBridge) return false
+        if (!binderContext.isLegacyStorageGuest) return false
+        val replacement = when (bridgeMode) {
+            BridgeMode.NATIVE_LEGACY -> return false
+            BridgeMode.SCOPED_LEGACY -> PERM_READ_EXTERNAL_STORAGE
+            BridgeMode.MEDIA -> PERM_READ_MEDIA_IMAGES
+        }
         var changed = false
         for (index in invocation.args.indices) {
             val arg = invocation.args[index]
-            if (arg is String && arg in LEGACY_STORAGE_PERMISSIONS) {
-                invocation.args[index] = PERM_READ_MEDIA_IMAGES
+            val shouldRewrite = when (bridgeMode) {
+                BridgeMode.SCOPED_LEGACY -> arg == PERM_WRITE_EXTERNAL_STORAGE
+                else -> arg is String && arg in LEGACY_STORAGE_PERMISSIONS
+            }
+            if (shouldRewrite) {
+                invocation.args[index] = replacement
                 changed = true
             }
         }
@@ -159,7 +206,7 @@ class LegacyStoragePermissionBridge(
      * arguments when a legacy guest requests `READ/WRITE_EXTERNAL_STORAGE`.
      */
     fun rewriteRequestPermissionsStartArgs(args: Array<Any?>): Boolean {
-        val intentIndex = if (binderContext.requiresLegacyStoragePermissionBridge) {
+        val intentIndex = if (binderContext.isLegacyStorageGuest && bridgeMode != BridgeMode.NATIVE_LEGACY) {
             args.indexOfFirst { arg ->
                 arg is Intent && intentAdapter.readAction(arg) == ACTION_REQUEST_PERMISSIONS
             }
@@ -168,7 +215,11 @@ class LegacyStoragePermissionBridge(
         }
         val intent = args.getOrNull(intentIndex) as? Intent ?: return false
         val originalNames = intentAdapter.readStringArrayExtra(intent, EXTRA_REQUEST_PERMISSIONS_NAMES)
-        val shouldRewrite = !originalNames.isNullOrEmpty() && originalNames.any { it in LEGACY_STORAGE_PERMISSIONS }
+        val shouldRewrite = !originalNames.isNullOrEmpty() && when (bridgeMode) {
+            // READ_EXTERNAL_STORAGE is native on API 30-32; only WRITE needs a dialog substitute.
+            BridgeMode.SCOPED_LEGACY -> PERM_WRITE_EXTERNAL_STORAGE in originalNames
+            else -> originalNames.any { it in LEGACY_STORAGE_PERMISSIONS }
+        }
         if (!shouldRewrite) return false
 
         val rewrittenNames = expandLegacyPermissions(originalNames)
@@ -223,10 +274,15 @@ class LegacyStoragePermissionBridge(
         val resultMap = returnedNames.indices.associate { idx ->
             returnedNames[idx] to returnedResults.getOrElse(idx) { PackageManager.PERMISSION_DENIED }
         }
-        val legacyGranted =
-            MODERN_STORAGE_CHECK_PERMISSIONS.any { resultMap[it] == PackageManager.PERMISSION_GRANTED } ||
-                isExternalStorageManager() ||
-                isVisualUserSelectedGranted()
+        val legacyGranted = when (bridgeMode) {
+            BridgeMode.SCOPED_LEGACY ->
+                resultMap[PERM_READ_EXTERNAL_STORAGE] == PackageManager.PERMISSION_GRANTED ||
+                    isExternalStorageManager()
+            else ->
+                MODERN_STORAGE_CHECK_PERMISSIONS.any { resultMap[it] == PackageManager.PERMISSION_GRANTED } ||
+                    isExternalStorageManager() ||
+                    isVisualUserSelectedGranted()
+        }
 
         val restoredNames = pending.originalPermissions.toTypedArray()
         val restoredResults = IntArray(pending.originalPermissions.size) { idx ->
@@ -269,10 +325,12 @@ class LegacyStoragePermissionBridge(
     private fun expandLegacyPermissions(original: Array<String>): List<String> {
         val expanded = LinkedHashSet<String>()
         for (perm in original) {
-            if (perm in LEGACY_STORAGE_PERMISSIONS) {
-                expanded.addAll(MODERN_MEDIA_REQUEST_PERMISSIONS)
-            } else {
-                expanded.add(perm)
+            when {
+                bridgeMode == BridgeMode.SCOPED_LEGACY && perm == PERM_WRITE_EXTERNAL_STORAGE ->
+                    expanded.add(PERM_READ_EXTERNAL_STORAGE)
+                bridgeMode == BridgeMode.MEDIA && perm in LEGACY_STORAGE_PERMISSIONS ->
+                    expanded.addAll(MODERN_MEDIA_REQUEST_PERMISSIONS)
+                else -> expanded.add(perm)
             }
         }
         return expanded.toList()
@@ -346,6 +404,7 @@ class LegacyStoragePermissionBridge(
         private const val MAX_PENDING_REQUESTS = 16
 
         private fun defaultIsExternalStorageManager(): Boolean =
-            runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)
     }
 }

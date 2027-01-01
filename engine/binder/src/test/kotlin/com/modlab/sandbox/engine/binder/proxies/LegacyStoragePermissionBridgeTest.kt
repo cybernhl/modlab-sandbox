@@ -103,12 +103,13 @@ class LegacyStoragePermissionBridgeTest {
         ): Int
     }
 
-    private fun context(targetSdk: Int) = BinderContext(
+    private fun context(targetSdk: Int, deviceSdk: Int = 33) = BinderContext(
         hostPackageName = HOST_PKG,
         guestPackageName = GUEST_PKG,
         userId = 0,
         hostUid = HOST_UID,
         guestTargetSdkVersion = targetSdk,
+        deviceSdkInt = deviceSdk,
     )
 
     @Test
@@ -419,6 +420,98 @@ class LegacyStoragePermissionBridgeTest {
         val canceled = FakeResultInfo(2001, RESULT_WHO_REQUEST_PERMISSIONS, null)
         assertEquals(0, rewriter.rewriteResultInfos(listOf(canceled)))
         assertFalse(bridge.hasPendingRequests())
+    }
+
+    @Test
+    fun `API 29 device passes legacy storage permissions through natively`() {
+        val adapter = FakePermissionIntentAdapter()
+        val bridge = LegacyStoragePermissionBridge(
+            binderContext = context(targetSdk = 29, deviceSdk = 29),
+            isExternalStorageManager = { false },
+            intentAdapter = adapter,
+        )
+        val observed = mutableListOf<String>()
+        val target = object : FakeActivityManager {
+            override fun checkPermission(permission: String, pid: Int, uid: Int): Int {
+                observed += permission
+                return PackageManager.PERMISSION_GRANTED
+            }
+        }
+        val proxy = (
+            ActivityManagerProxy(context(targetSdk = 29, deviceSdk = 29), legacyStorageBridge = bridge)
+                .createProxyForTarget(target) as AppResult.Success
+            ).data as FakeActivityManager
+
+        assertEquals(PackageManager.PERMISSION_GRANTED, proxy.checkPermission(PERM_READ_EXTERNAL_STORAGE, 1, HOST_UID))
+        assertEquals(PackageManager.PERMISSION_GRANTED, proxy.checkPermission(PERM_WRITE_EXTERNAL_STORAGE, 1, HOST_UID))
+        assertEquals(listOf(PERM_READ_EXTERNAL_STORAGE, PERM_WRITE_EXTERNAL_STORAGE), observed)
+
+        val reqIntent = mockk<Intent>(relaxed = true)
+        adapter.seed(
+            reqIntent,
+            ACTION_REQUEST_PERMISSIONS,
+            arrayOf(PERM_READ_EXTERNAL_STORAGE, PERM_WRITE_EXTERNAL_STORAGE),
+        )
+        val args = arrayOf<Any?>(null, HOST_PKG, null, reqIntent, null, mockk<IBinder>(), null, 3001)
+        assertFalse(bridge.rewriteRequestPermissionsStartArgs(args))
+        assertFalse(bridge.hasPendingRequests())
+    }
+
+    @Test
+    fun `API 30 device bridges only WRITE to the native READ grant`() {
+        val adapter = FakePermissionIntentAdapter()
+        val bridge = LegacyStoragePermissionBridge(
+            binderContext = context(targetSdk = 29, deviceSdk = 30),
+            isExternalStorageManager = { false },
+            intentAdapter = adapter,
+        )
+        val observed = mutableListOf<String>()
+        val target = object : FakeActivityManager {
+            override fun checkPermission(permission: String, pid: Int, uid: Int): Int {
+                observed += permission
+                return if (permission == PERM_READ_EXTERNAL_STORAGE) {
+                    PackageManager.PERMISSION_GRANTED
+                } else {
+                    PackageManager.PERMISSION_DENIED
+                }
+            }
+        }
+        val proxy = (
+            ActivityManagerProxy(context(targetSdk = 29, deviceSdk = 30), legacyStorageBridge = bridge)
+                .createProxyForTarget(target) as AppResult.Success
+            ).data as FakeActivityManager
+
+        assertEquals(PackageManager.PERMISSION_GRANTED, proxy.checkPermission(PERM_READ_EXTERNAL_STORAGE, 1, HOST_UID))
+        assertEquals(PackageManager.PERMISSION_GRANTED, proxy.checkPermission(PERM_WRITE_EXTERNAL_STORAGE, 1, HOST_UID))
+        assertEquals(listOf(PERM_READ_EXTERNAL_STORAGE, PERM_READ_EXTERNAL_STORAGE), observed)
+
+        val readOnlyIntent = mockk<Intent>(relaxed = true)
+        adapter.seed(readOnlyIntent, ACTION_REQUEST_PERMISSIONS, arrayOf(PERM_READ_EXTERNAL_STORAGE))
+        val readOnlyArgs = arrayOf<Any?>(null, HOST_PKG, null, readOnlyIntent, null, mockk<IBinder>(), null, 3002)
+        assertFalse(bridge.rewriteRequestPermissionsStartArgs(readOnlyArgs))
+
+        val writeIntent = mockk<Intent>(relaxed = true)
+        adapter.seed(writeIntent, ACTION_REQUEST_PERMISSIONS, arrayOf(PERM_CAMERA, PERM_WRITE_EXTERNAL_STORAGE))
+        val writeArgs = arrayOf<Any?>(null, HOST_PKG, null, writeIntent, null, mockk<IBinder>(), null, 3003)
+        assertTrue(bridge.rewriteRequestPermissionsStartArgs(writeArgs))
+        val rewrittenIntent = writeArgs[3] as Intent
+        assertArrayEquals(
+            arrayOf(PERM_CAMERA, PERM_READ_EXTERNAL_STORAGE),
+            adapter.readStringArrayExtra(rewrittenIntent, EXTRA_REQUEST_PERMISSIONS_NAMES),
+        )
+
+        val resultData = mockk<Intent>(relaxed = true)
+        adapter.seed(
+            resultData,
+            names = arrayOf(PERM_CAMERA, PERM_READ_EXTERNAL_STORAGE),
+            results = intArrayOf(-1, 0),
+        )
+        assertTrue(bridge.restorePermissionResult(3003, RESULT_WHO_REQUEST_PERMISSIONS, resultData))
+        assertArrayEquals(
+            arrayOf(PERM_CAMERA, PERM_WRITE_EXTERNAL_STORAGE),
+            adapter.readStringArrayExtra(resultData, EXTRA_REQUEST_PERMISSIONS_NAMES),
+        )
+        assertArrayEquals(intArrayOf(-1, 0), adapter.readIntArrayExtra(resultData, EXTRA_REQUEST_PERMISSIONS_RESULTS))
     }
 
     companion object {

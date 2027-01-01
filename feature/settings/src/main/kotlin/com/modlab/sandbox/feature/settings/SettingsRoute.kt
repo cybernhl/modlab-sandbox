@@ -5,8 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.modlab.sandbox.core.common.compat.StorageAccessCompat
 
 @Composable
 fun SettingsRoute(
@@ -31,18 +33,31 @@ fun SettingsRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        viewModel.onEvent(
+            SettingsUiEvent.RefreshStoragePermission(
+                StorageAccessCompat.isBroadStorageAccessGranted(context),
+            ),
+        )
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.onEvent(
-                    SettingsUiEvent.RefreshStoragePermission(Environment.isExternalStorageManager()),
+                    SettingsUiEvent.RefreshStoragePermission(
+                        StorageAccessCompat.isBroadStorageAccessGranted(context),
+                    ),
                 )
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         viewModel.onEvent(
-            SettingsUiEvent.RefreshStoragePermission(Environment.isExternalStorageManager()),
+            SettingsUiEvent.RefreshStoragePermission(
+                StorageAccessCompat.isBroadStorageAccessGranted(context),
+            ),
         )
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
@@ -58,7 +73,13 @@ fun SettingsRoute(
         snackbarHostState = snackbarHostState,
         onEvent = viewModel::onEvent,
         onNavigateToDiagnostics = onNavigateToDiagnostics,
-        onRequestStoragePermission = { openAllFilesAccessSettings(context) },
+        onRequestStoragePermission = {
+            if (StorageAccessCompat.supportsAllFilesAccess()) {
+                openAllFilesAccessSettings(context)
+            } else {
+                legacyStorageLauncher.launch(StorageAccessCompat.legacyStoragePermissions)
+            }
+        },
         onOpenUrl = { url ->
             openExternalUrl(context, url) {
                 viewModel.onEvent(SettingsUiEvent.ShowInfoMessage("未找到可打开链接的浏览器"))

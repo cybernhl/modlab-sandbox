@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +46,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.modlab.sandbox.core.common.compat.NotificationPermissionCompat
+import com.modlab.sandbox.core.common.compat.StorageAccessCompat
 import com.modlab.sandbox.core.designsystem.components.ModLabIconTone
 import com.modlab.sandbox.core.designsystem.components.ModLabTermsContent
 import com.modlab.sandbox.core.designsystem.components.ModLabTermsSectionList
@@ -67,7 +67,7 @@ fun OnboardingScreen(
     var step by rememberSaveable { mutableIntStateOf(STEP_TERMS) }
     var termsAccepted by rememberSaveable { mutableStateOf(false) }
     var notificationsGranted by remember { mutableStateOf(isNotificationsGranted(context)) }
-    var storageGranted by remember { mutableStateOf(Environment.isExternalStorageManager()) }
+    var storageGranted by remember { mutableStateOf(StorageAccessCompat.isBroadStorageAccessGranted(context)) }
     var askedNotificationOnce by rememberSaveable { mutableStateOf(false) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -76,12 +76,17 @@ fun OnboardingScreen(
         notificationsGranted = granted || isNotificationsGranted(context)
         askedNotificationOnce = true
     }
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        storageGranted = StorageAccessCompat.isBroadStorageAccessGranted(context)
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsGranted = isNotificationsGranted(context)
-                storageGranted = Environment.isExternalStorageManager()
+                storageGranted = StorageAccessCompat.isBroadStorageAccessGranted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -134,7 +139,13 @@ fun OnboardingScreen(
                                 }
                             }
                         },
-                        onRequestStorage = { openAllFilesAccessSettings(context) },
+                        onRequestStorage = {
+                            if (StorageAccessCompat.supportsAllFilesAccess()) {
+                                openAllFilesAccessSettings(context)
+                            } else {
+                                legacyStorageLauncher.launch(StorageAccessCompat.legacyStoragePermissions)
+                            }
+                        },
                     )
                 }
             }
