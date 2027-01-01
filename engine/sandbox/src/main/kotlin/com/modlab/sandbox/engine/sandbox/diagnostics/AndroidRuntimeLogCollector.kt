@@ -71,7 +71,12 @@ class AndroidRuntimeLogCollector(
         supportedAbis = Build.SUPPORTED_ABIS.joinToString(","),
     )
 
-    private fun collectProcessExits(): List<ProcessExitSummary> = runCatching {
+    private fun collectProcessExits(): List<ProcessExitSummary> =
+        // ApplicationExitInfo exists only on API 30+; API 29 has no exit-reason history.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) collectProcessExitsApi30() else emptyList()
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private fun collectProcessExitsApi30(): List<ProcessExitSummary> = runCatching {
         val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
         am.getHistoricalProcessExitReasons(context.packageName, 0, maxExitRecords).map { info ->
             ProcessExitSummary(
@@ -87,6 +92,7 @@ class AndroidRuntimeLogCollector(
         }
     }.getOrDefault(emptyList())
 
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
     private fun readBoundedTrace(info: ApplicationExitInfo): String? = runCatching {
         val stream = info.traceInputStream ?: return null
         stream.use { input ->
@@ -145,40 +151,42 @@ class AndroidRuntimeLogCollector(
 
         fun reasonLabel(reason: Int): String = REASON_LABELS[reason] ?: "REASON_$reason"
 
+        // Keys are ApplicationExitInfo REASON_* values (API 30+ class) written as literals
+        // so this map is safe to initialize on API 29, where the class does not exist.
         private val REASON_CODE_NAMES: Map<Int, String> = mapOf(
-            ApplicationExitInfo.REASON_CRASH to "CRASH",
-            ApplicationExitInfo.REASON_CRASH_NATIVE to "CRASH_NATIVE",
-            ApplicationExitInfo.REASON_ANR to "ANR",
-            ApplicationExitInfo.REASON_SIGNALED to "SIGNALED",
-            ApplicationExitInfo.REASON_LOW_MEMORY to "LOW_MEMORY",
-            ApplicationExitInfo.REASON_FREEZER to "FREEZER",
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "EXCESSIVE_RESOURCE_USAGE",
-            ApplicationExitInfo.REASON_USER_REQUESTED to "USER_REQUESTED",
-            ApplicationExitInfo.REASON_USER_STOPPED to "USER_STOPPED",
-            ApplicationExitInfo.REASON_EXIT_SELF to "EXIT_SELF",
-            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to "INITIALIZATION_FAILURE",
-            ApplicationExitInfo.REASON_PERMISSION_CHANGE to "PERMISSION_CHANGE",
-            ApplicationExitInfo.REASON_DEPENDENCY_DIED to "DEPENDENCY_DIED",
-            ApplicationExitInfo.REASON_OTHER to "OTHER",
-            ApplicationExitInfo.REASON_UNKNOWN to "UNKNOWN",
+            4 to "CRASH",
+            5 to "CRASH_NATIVE",
+            6 to "ANR",
+            2 to "SIGNALED",
+            3 to "LOW_MEMORY",
+            14 to "FREEZER",
+            9 to "EXCESSIVE_RESOURCE_USAGE",
+            10 to "USER_REQUESTED",
+            11 to "USER_STOPPED",
+            1 to "EXIT_SELF",
+            7 to "INITIALIZATION_FAILURE",
+            8 to "PERMISSION_CHANGE",
+            12 to "DEPENDENCY_DIED",
+            13 to "OTHER",
+            0 to "UNKNOWN",
         )
 
         private val REASON_LABELS: Map<Int, String> = mapOf(
-            ApplicationExitInfo.REASON_CRASH to "CRASH (Java/Kotlin)",
-            ApplicationExitInfo.REASON_CRASH_NATIVE to "CRASH_NATIVE (Native Signal)",
-            ApplicationExitInfo.REASON_ANR to "ANR",
-            ApplicationExitInfo.REASON_SIGNALED to "SIGNALED",
-            ApplicationExitInfo.REASON_LOW_MEMORY to "LOW_MEMORY (LMK)",
-            ApplicationExitInfo.REASON_FREEZER to "FREEZER",
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "EXCESSIVE_RESOURCE_USAGE",
-            ApplicationExitInfo.REASON_USER_REQUESTED to "USER_REQUESTED",
-            ApplicationExitInfo.REASON_USER_STOPPED to "USER_STOPPED",
-            ApplicationExitInfo.REASON_EXIT_SELF to "EXIT_SELF",
-            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to "INITIALIZATION_FAILURE",
-            ApplicationExitInfo.REASON_PERMISSION_CHANGE to "PERMISSION_CHANGE",
-            ApplicationExitInfo.REASON_DEPENDENCY_DIED to "DEPENDENCY_DIED",
-            ApplicationExitInfo.REASON_OTHER to "OTHER",
-            ApplicationExitInfo.REASON_UNKNOWN to "UNKNOWN",
+            4 to "CRASH (Java/Kotlin)",
+            5 to "CRASH_NATIVE (Native Signal)",
+            6 to "ANR",
+            2 to "SIGNALED",
+            3 to "LOW_MEMORY (LMK)",
+            14 to "FREEZER",
+            9 to "EXCESSIVE_RESOURCE_USAGE",
+            10 to "USER_REQUESTED",
+            11 to "USER_STOPPED",
+            1 to "EXIT_SELF",
+            7 to "INITIALIZATION_FAILURE",
+            8 to "PERMISSION_CHANGE",
+            12 to "DEPENDENCY_DIED",
+            13 to "OTHER",
+            0 to "UNKNOWN",
         )
     }
 }

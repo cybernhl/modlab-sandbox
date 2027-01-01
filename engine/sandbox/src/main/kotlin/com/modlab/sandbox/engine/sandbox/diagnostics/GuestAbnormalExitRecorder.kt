@@ -1,8 +1,8 @@
 package com.modlab.sandbox.engine.sandbox.diagnostics
 
 import android.app.ActivityManager
-import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
 import android.os.IBinder
 import com.modlab.sandbox.core.common.logging.ModLabLogger
 import com.modlab.sandbox.core.common.logging.NoOpModLabLogger
@@ -39,6 +39,13 @@ fun interface ProcessExitReasonLookup {
 class AndroidProcessExitReasonLookup(private val context: Context) : ProcessExitReasonLookup {
     override fun findExitByPid(pid: Int): ProcessExitSummary? {
         if (pid <= 0) return null
+        // ApplicationExitInfo exists only on API 30+; API 29 has no exit-reason history.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return findExitByPidApi30(pid)
+    }
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.R)
+    private fun findExitByPidApi30(pid: Int): ProcessExitSummary? {
         return runCatching {
             val am = context.getSystemService(ActivityManager::class.java) ?: return null
             val direct = am.getHistoricalProcessExitReasons(context.packageName, pid, MAX_PID_RESULTS)
@@ -86,6 +93,8 @@ data class ParsedAbnormalExit(
 object GuestAbnormalExitFormatter {
     const val EVENT_GUEST_ABNORMAL_EXIT = "GUEST_ABNORMAL_EXIT"
 
+    private const val REASON_SIGNALED = 2
+    private const val REASON_CRASH_NATIVE = 5
     private const val MAX_POSIX_SIGNAL = 64
     private const val WAIT_SIGNAL_MASK = 0x7F
 
@@ -107,8 +116,9 @@ object GuestAbnormalExitFormatter {
     private val SIGNAL_PAREN_REGEX = Regex("""\((SIG[A-Z0-9]+)\)""")
 
     fun formatSignalStatus(reasonCode: Int, statusCode: Int): String {
-        val isSignalReason = reasonCode == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-            reasonCode == ApplicationExitInfo.REASON_SIGNALED
+        // ApplicationExitInfo REASON_CRASH_NATIVE / REASON_SIGNALED values as literals:
+        // the class is API 30+, this formatter must stay loadable on API 29.
+        val isSignalReason = reasonCode == REASON_CRASH_NATIVE || reasonCode == REASON_SIGNALED
         if (!isSignalReason || statusCode <= 0) {
             return statusCode.toString()
         }

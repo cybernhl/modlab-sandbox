@@ -127,6 +127,10 @@ jobs:
             date -u +"time: %Y-%m-%dT%H:%M:%SZ"
             echo "--- error highlights ---"
             grep -hE "^e: |error:|Error: |NewApi|FAILED|What went wrong|requires minSdk|uses-sdk:minSdkVersion" /tmp/gradle-verify.log /tmp/gradle-assemble.log 2>/dev/null | head -n 250 || true
+            echo "--- lint errors ---"
+            find "$GITHUB_WORKSPACE" -name "lint-results-debug.txt" -path "*lint_intermediate_text_report*" -exec grep -hE "Error: " {} + 2>/dev/null | head -n 120 || true
+            echo "--- spotless diff ---"
+            grep -hE "^(\+\+\+|---|@@|\+[^+]|-[^-])" /tmp/gradle-verify.log 2>/dev/null | head -n 240 || true
             echo "--- gradle-verify tail ---"
             tail -n 300 /tmp/gradle-verify.log 2>/dev/null || echo "(no verify log)"
             echo "--- gradle-assemble tail ---"

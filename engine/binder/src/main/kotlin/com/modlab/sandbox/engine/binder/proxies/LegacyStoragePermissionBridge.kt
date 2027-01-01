@@ -87,7 +87,11 @@ class LegacyStoragePermissionBridge(
     private val pendingLock = Any()
     private val pendingRequests = ArrayDeque<PendingPermissionRequest>()
 
-    private enum class BridgeMode { NATIVE_LEGACY, SCOPED_LEGACY, MEDIA }
+    private enum class BridgeMode {
+        NATIVE_LEGACY,
+        SCOPED_LEGACY,
+        MEDIA,
+    }
 
     // SDK_INT is 0 in JVM unit tests; treat it as a modern device so the media
     // translation path stays exercised against fakes.
@@ -115,32 +119,44 @@ class LegacyStoragePermissionBridge(
             -1
         }
         if (permIndex < 0 || !isSelfPermissionCheck(invocation, permIndex)) return null
-        val permission = invocation.args[permIndex] as String
         return when (bridgeMode) {
             // API 29 grants the legacy permissions natively; never translate them.
             BridgeMode.NATIVE_LEGACY -> null
-            // API 30-32 still grants READ_EXTERNAL_STORAGE natively; only the
-            // removed WRITE_EXTERNAL_STORAGE needs bridging.
-            BridgeMode.SCOPED_LEGACY -> when {
-                permission == PERM_READ_EXTERNAL_STORAGE -> null
-                isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
-                else -> probeStoragePermissions(
-                    invocation,
-                    permIndex,
-                    rewriteOptions,
-                    listOf(PERM_READ_EXTERNAL_STORAGE),
-                )
-            }
-            BridgeMode.MEDIA -> when {
-                isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
-                else -> probeStoragePermissions(
-                    invocation,
-                    permIndex,
-                    rewriteOptions,
-                    MODERN_STORAGE_CHECK_PERMISSIONS,
-                )
-            }
+            BridgeMode.SCOPED_LEGACY -> interceptScopedLegacyCheck(invocation, permIndex, rewriteOptions)
+            BridgeMode.MEDIA -> interceptMediaCheck(invocation, permIndex, rewriteOptions)
         }
+    }
+
+    // API 30-32 still grants READ_EXTERNAL_STORAGE natively; only the removed
+    // WRITE_EXTERNAL_STORAGE needs bridging to the read grant / all-files access.
+    private fun interceptScopedLegacyCheck(
+        invocation: InvocationContext,
+        permIndex: Int,
+        rewriteOptions: RewriteOptions,
+    ): Any? = when {
+        invocation.args[permIndex] == PERM_READ_EXTERNAL_STORAGE -> null
+        isExternalStorageManager() -> PackageManager.PERMISSION_GRANTED
+        else -> probeStoragePermissions(
+            invocation,
+            permIndex,
+            rewriteOptions,
+            listOf(PERM_READ_EXTERNAL_STORAGE),
+        )
+    }
+
+    private fun interceptMediaCheck(
+        invocation: InvocationContext,
+        permIndex: Int,
+        rewriteOptions: RewriteOptions,
+    ): Int = if (isExternalStorageManager()) {
+        PackageManager.PERMISSION_GRANTED
+    } else {
+        probeStoragePermissions(
+            invocation,
+            permIndex,
+            rewriteOptions,
+            MODERN_STORAGE_CHECK_PERMISSIONS,
+        )
     }
 
     private fun probeStoragePermissions(

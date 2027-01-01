@@ -1,9 +1,9 @@
 package com.modlab.sandbox.engine.sandbox.pkg
 
 import android.content.pm.ApplicationInfo
-import android.content.pm.InstallSourceInfo
 import android.content.pm.PackageInfo
 import android.content.pm.SigningInfo
+import android.os.Build
 import com.modlab.sandbox.core.common.reflection.HiddenApiReflector
 import com.modlab.sandbox.core.error.AppResult
 import com.modlab.sandbox.core.error.runCatchingResult
@@ -182,15 +182,18 @@ internal class SandboxStealthPackageHelper(
         }
     }
 
-    private fun tryBuildFrameworkInstallSourceInfo(installer: String): InstallSourceInfo? {
+    private fun tryBuildFrameworkInstallSourceInfo(installer: String): Any? {
+        // InstallSourceInfo / getInstallSourceInfo exist only on API 30+.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val sixArg = tryConstructSixArgInstallSource(installer)
         if (sixArg != null) return sixArg
         return tryConstructFourArgInstallSource(installer)
     }
 
-    private fun tryConstructSixArgInstallSource(installer: String): InstallSourceInfo? {
+    private fun tryConstructSixArgInstallSource(installer: String): Any? {
+        val installSourceInfoClass = installSourceInfoClass() ?: return null
         val ctorResult = reflector.findConstructor(
-            InstallSourceInfo::class.java,
+            installSourceInfoClass,
             String::class.java,
             SigningInfo::class.java,
             String::class.java,
@@ -201,14 +204,14 @@ internal class SandboxStealthPackageHelper(
         val ctor = (ctorResult as? AppResult.Success)?.data ?: return null
         val created = runCatchingResult {
             ctor.newInstance(installer, null, installer, installer, installer, PACKAGE_SOURCE_STORE)
-                as? InstallSourceInfo
         }
         return (created as? AppResult.Success)?.data
     }
 
-    private fun tryConstructFourArgInstallSource(installer: String): InstallSourceInfo? {
+    private fun tryConstructFourArgInstallSource(installer: String): Any? {
+        val installSourceInfoClass = installSourceInfoClass() ?: return null
         val ctorResult = reflector.findConstructor(
-            InstallSourceInfo::class.java,
+            installSourceInfoClass,
             String::class.java,
             SigningInfo::class.java,
             String::class.java,
@@ -216,10 +219,13 @@ internal class SandboxStealthPackageHelper(
         )
         val ctor = (ctorResult as? AppResult.Success)?.data ?: return null
         val created = runCatchingResult {
-            ctor.newInstance(installer, null, installer, installer) as? InstallSourceInfo
+            ctor.newInstance(installer, null, installer, installer)
         }
         return (created as? AppResult.Success)?.data
     }
+
+    private fun installSourceInfoClass(): Class<*>? =
+        runCatching { Class.forName(INSTALL_SOURCE_INFO_CLASS) }.getOrNull()
 
     companion object {
         const val DEFAULT_HOST_PACKAGE = "com.modlab.sandbox"
@@ -227,5 +233,6 @@ internal class SandboxStealthPackageHelper(
         private const val METHOD_INSTALL_PROVIDER = "installProvider"
         private const val METHOD_INSTALL_CONTENT_PROVIDERS = "installContentProviders"
         private const val PACKAGE_SOURCE_STORE = 2
+        private const val INSTALL_SOURCE_INFO_CLASS = "android.content.pm.InstallSourceInfo"
     }
 }
