@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0o] - 2027-01-02
+
+### Stub/host 宣告完整性：客體檔案分享授權、折疊機 uses-library、grammaticalGender
+- 發現真問題：客體 URI 編碼在 stub authority 之下，系統核准客體 `FLAG_GRANT_READ/WRITE_URI_PERMISSION` 分享前查的是真實 stub provider 宣告；stub provider 未宣告 `grantUriPermissions`，客體以 FileProvider 分享檔案給外部 app 會被 UriGrantsManager 拒絕，外部 app 讀不到內容（虛擬 ProviderInfo 雖正確回報客體旗標）。
+- 修復：全部 stub provider 補 `android:grantUriPermissions="true"`（維持 `exported=false`，僅 host uid 主動授權的特定 URI 可被外部讀寫）；host manifest 補 optional `<uses-library>` `androidx.window.extensions`/`androidx.window.sidecar`，客體 Jetpack WindowManager 在折疊機可載入 OEM 折疊擴充（`required=false`，無擴充裝置安裝不受影響）；stub activity `configChanges` 補 API 34 `grammaticalGender`，避免文法性別變更 recreate 客體。
+- 待 Sit 真機驗證：客體分享相片/檔案給外部 app 可開啟（清單共通項 17），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0n] - 2027-01-02
 
 ### Health Connect 權限宣告：補齊 android.permission.health.* 全組
