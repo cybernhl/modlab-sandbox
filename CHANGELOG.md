@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0n] - 2027-01-02
+
+### Health Connect 權限宣告：補齊 android.permission.health.* 全組
+- 發現真問題：客體以 host 身分請求 Health Connect 權限（API 34+ 平台模組、API ≤33 為 Health Connect APK），host 先前整組未宣告 `android.permission.health.*`，健身/健康客體所有資料型別在授權畫面直接自動拒絕、無授權路徑。
+- 修復：依官方 Health Connect data types 表補齊全部 40 種資料型別 READ/WRITE 宣告（含 `EXERCISE_ROUTE`）與背景/歷史讀取 `READ_HEALTH_DATA_IN_BACKGROUND`/`READ_HEALTH_DATA_HISTORY`，共 82 個；另補 rationale activity alias（API 34+ `VIEW_PERMISSION_USAGE`+`HEALTH_PERMISSIONS`、API ≤33 `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`，暫指向宿主主畫面）。宣告不等於授權，使用者仍在 Health Connect 逐型別以 host 身分核准，授權由客體共享。
+- 待 Sit 真機驗證：Android 14 健身客體請求 Health Connect 出現授權畫面、核准後可讀寫、隱私政策連結可開啟宿主（清單 15c），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0m] - 2027-01-02
 
 ### 客體 PiP / 多視窗：stub activity 補宣告
