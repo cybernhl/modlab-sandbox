@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [1.4.0p] - 2027-01-02
+
+### Application 屬性客體繼承稽核：largeHeap
+- 發現真問題：`<application>` 屬性由真實 host 套件決定，客體自己的宣告只出現在虛擬 ApplicationInfo。host 未宣告 `android:largeHeap`，slot 程序的 heap growth limit 在 bind 時被 clamp 到標準 memory class，宣告 `largeHeap=true` 的客體（遊戲、編輯器、影音 app）在沙盒內比正常安裝更早 OOM。
+- 修復：host `<application>` 補 `android:largeHeap="true"`（僅提高上限、不預先配置）。同輪稽核記錄已知缺口於 `docs/ANDROID12_14_10_PLAN.md`：predictive back opt-in 與舊客體 `KEYCODE_BACK` 的取捨（需 stub 分組路由，未直接補宣告）、`attributionTags`、`directBootAware`、`networkSecurityConfig`、pointer tagging/memtag、`localeConfig`、`zygotePreloadName`/`appComponentFactory`。
+- 修正版號同步：v1.4.0o 的 `ModLabVersion.VERSION_CODE` 漏同步（停在 154），本版三處同步為 156。
+- 待 Sit 真機驗證：宣告 largeHeap 的客體 `Runtime.maxMemory()` 接近 large memory class（清單共通項 18），並依 `docs/DEVICE_TEST_10_13_14.md` 回傳 10/13/14 診斷；Android 12 裝置待找。未驗證前不宣稱各版本客體可用。
+
+---
+
 ## [1.4.0o] - 2027-01-02
 
 ### Stub/host 宣告完整性：客體檔案分享授權、折疊機 uses-library、grammaticalGender
