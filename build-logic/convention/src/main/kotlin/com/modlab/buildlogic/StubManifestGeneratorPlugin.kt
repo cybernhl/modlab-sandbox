@@ -33,9 +33,14 @@ abstract class GenerateStubManifestTask : DefaultTask() {
         val slots = slotCount.get()
         val lanes = laneCount.get().coerceAtLeast(1)
         val isolatedSlots = isolatedSlotCount.get().coerceAtLeast(0)
+        // grammaticalGender is API 34+; on older releases the unknown
+        // configChanges bit parses as absent, same as the FGS type names
+        // below. Without it, a grammatical-gender change recreates the stub
+        // activity (and the guest inside) on API 34+.
         val configChanges =
             "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|" +
-                "screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density|colorMode"
+                "screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density|colorMode|" +
+                "grammaticalGender"
         val manifestFile = outputManifest.get().asFile
         manifestFile.parentFile.mkdirs()
         manifestFile.writeText(buildManifest(slots, lanes, isolatedSlots, configChanges), Charsets.UTF_8)
@@ -132,10 +137,20 @@ abstract class GenerateStubManifestTask : DefaultTask() {
                     """android:permission="android.permission.BIND_JOB_SERVICE" """ +
                     """android:exported="false" android:process="$proc" />""",
             )
+            // grantUriPermissions: guest URIs are encoded under the stub
+            // authority (StubProviderUriCodec), and the system checks the
+            // real (stub) provider declaration before honoring a guest's
+            // FLAG_GRANT_READ/WRITE_URI_PERMISSION share or
+            // grantUriPermission() call. Without it, a guest sharing a file
+            // to an external app (the standard FileProvider flow, where the
+            // guest manifest declares grantUriPermissions=true) was denied
+            // by UriGrantsManager even though the virtual ProviderInfo
+            // reported the guest's flag. The provider stays exported=false;
+            // only host-uid-initiated grants to specific URIs are allowed.
             appendLine(
                 """        <provider android:name="com.modlab.sandbox.engine.sandbox.stub.StubContentProvider${'$'}P$slot" """ +
                     """android:authorities="${'$'}{applicationId}.sandbox.stub.p$slot" """ +
-                    """android:exported="false" android:process="$proc" />""",
+                    """android:exported="false" android:grantUriPermissions="true" android:process="$proc" />""",
             )
         }
         if (isolatedSlots > 0) {

@@ -304,6 +304,18 @@
         <uses-library
             android:name="org.apache.http.legacy"
             android:required="false" />
+        <!-- Foldable posture/layout APIs: guests using Jetpack WindowManager
+             load the OEM-provided androidx.window.extensions (or the older
+             sidecar) through the host's classloader; without these optional
+             declarations the extension is invisible and guests degrade to
+             no folding-feature info even on foldable devices. required=false
+             keeps install working where the OEM does not provide them. -->
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
+        <uses-library
+            android:name="androidx.window.sidecar"
+            android:required="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

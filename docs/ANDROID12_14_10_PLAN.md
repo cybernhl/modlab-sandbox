@@ -110,3 +110,9 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - Rationale 入口：Health Connect 授權畫面的隱私政策連結需要 host 宣告 rationale activity。補兩個 alias 指向 MainActivity：API 34+ 的 `VIEW_PERMISSION_USAGE` + `HEALTH_PERMISSIONS`（`START_VIEW_PERMISSION_USAGE` 守衛）與 API ≤33 的 `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`。目前開啟宿主主畫面，專用隱私政策頁為後續工作。
 - 邊界：feature-gated 型別（`ACTIVITY_INTENSITY`/`MINDFULNESS`/`PLANNED_EXERCISE`/`SKIN_TEMPERATURE` 等）在舊版 Health Connect 不存在，宣告自動忽略；API ≤33 舊版 SDK 的 `androidx.health.permission.*` 自訂格式（health_permissions.xml）屬客體 SDK 世代差異，未查證，不宣稱相容。`QUERY_ALL_PACKAGES` 已宣告，Health Connect 套件可見性不需另加 `<queries>`。
 - 待真機：Android 14 客體請求 Health Connect 權限出現授權畫面、核准後可讀寫步數/心率、隱私政策連結可開啟宿主；清單 15c。未驗證前不宣稱通過。
+
+## Stub/host 宣告完整性稽核（2027-01-02，本分支）
+- 發現真問題：客體 URI 經 `StubProviderUriCodec` 編碼在 stub authority 之下，系統在核准客體的 `FLAG_GRANT_READ/WRITE_URI_PERMISSION` 分享與 `grantUriPermission()` 前，查的是真實 stub provider 的宣告；`StubManifestGeneratorPlugin` 生成的 stub provider 未宣告 `grantUriPermissions`，客體以 FileProvider 分享檔案給外部 app（客體 manifest 明明宣告 `grantUriPermissions=true`，虛擬 ProviderInfo 也正確回報）會被 UriGrantsManager 拒絕，外部 app 讀不到內容。
+- 修復：全部 stub provider 補 `android:grantUriPermissions="true"`（維持 `exported=false`，僅 host uid 主動授權的特定 URI 可被外部讀寫）。邊界：所有 slot 共用 host uid，跨 slot 授權系統層無法區分，屬既有 uid 共享限制。
+- 同輪補齊：host manifest 補 optional `<uses-library>` `androidx.window.extensions` 與 `androidx.window.sidecar`——客體 Jetpack WindowManager 經 host classloader 載入 OEM 折疊擴充，未宣告時折疊機上客體也拿不到 folding feature；`required=false`，無 OEM 擴充的裝置安裝不受影響。stub activity `configChanges` 補 API 34 的 `grammaticalGender`（舊版未知 bit 解析為不存在，比照 FGS type 名），避免文法性別變更時 stub 連同客體被 recreate。
+- 待真機：任一版本客體分享相片/檔案給外部 app 可開啟（清單共通項 17）；折疊機客體取得 folding feature。未驗證前不宣稱通過。
