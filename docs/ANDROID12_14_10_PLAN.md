@@ -103,3 +103,10 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - 修復：全部 stub activity（含 lane、landscape、translucent）補 `android:supportsPictureInPicture="true"` 與 `android:resizeableActivity="true"`（分割畫面/多視窗；targetSdk 35 原本預設可 resize，明確宣告避免 stub 層不確定性）。共用 `configChanges` 已含 `screenSize|smallestScreenSize|screenLayout|orientation`，PiP/多視窗轉換不會 recreate 客體 activity。
 - 邊界：PiP 仍受 host 身分的 per-app AppOps 開關（系統設定「子母畫面」）管制，使用者可關閉；客體未宣告 PiP 卻主動呼叫 API 屬客體自身行為，沙盒不代為攔截。未宣告 PiP 的客體不會被系統自動縮小（auto-enter 需客體自行設定 params）。
 - 待真機：任一版本以支援 PiP 的客體（影音播放）按 Home 驗證進入子母畫面、點按還原不 recreate；分割畫面拖放客體可 resize。清單共通項 16。未驗證前不宣稱通過。
+
+## Health Connect 權限宣告稽核（2027-01-02，本分支）
+- 前提同前：客體以 host 身分請求 `android.permission.health.*`（API 34+ 為平台模組、API ≤33 為 Health Connect APK），host 未宣告的資料型別在 Health Connect 授權畫面直接自動拒絕、無授權路徑。先前整組未宣告，健身/健康客體完全無法取得 Health Connect 授權。
+- 修復：依官方 Health Connect data types 表補齊全部 40 種資料型別的 READ/WRITE 宣告（`ACTIVE_CALORIES_BURNED` 至 `WHEELCHAIR_PUSHES`，含 `EXERCISE_ROUTE`），另加背景/歷史讀取 `READ_HEALTH_DATA_IN_BACKGROUND`、`READ_HEALTH_DATA_HISTORY`，共 82 個宣告。宣告不等於授權：使用者仍在 Health Connect 設定逐型別以 host 身分核准，授權由客體共享（同其他 host 身分 runtime 權限模式）。
+- Rationale 入口：Health Connect 授權畫面的隱私政策連結需要 host 宣告 rationale activity。補兩個 alias 指向 MainActivity：API 34+ 的 `VIEW_PERMISSION_USAGE` + `HEALTH_PERMISSIONS`（`START_VIEW_PERMISSION_USAGE` 守衛）與 API ≤33 的 `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`。目前開啟宿主主畫面，專用隱私政策頁為後續工作。
+- 邊界：feature-gated 型別（`ACTIVITY_INTENSITY`/`MINDFULNESS`/`PLANNED_EXERCISE`/`SKIN_TEMPERATURE` 等）在舊版 Health Connect 不存在，宣告自動忽略；API ≤33 舊版 SDK 的 `androidx.health.permission.*` 自訂格式（health_permissions.xml）屬客體 SDK 世代差異，未查證，不宣稱相容。`QUERY_ALL_PACKAGES` 已宣告，Health Connect 套件可見性不需另加 `<queries>`。
+- 待真機：Android 14 客體請求 Health Connect 權限出現授權畫面、核准後可讀寫步數/心率、隱私政策連結可開啟宿主；清單 15c。未驗證前不宣稱通過。
