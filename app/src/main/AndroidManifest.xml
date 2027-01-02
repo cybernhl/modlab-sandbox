@@ -290,11 +290,22 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- largeHeap: the heap growth limit of every guest slot process is set
+         from the host package's FLAG_LARGE_HEAP at bind time
+         (ActivityThread clamps the growth limit when the flag is absent);
+         the guest's own android:largeHeap declaration only shows up in the
+         virtual ApplicationInfo and never reaches the real process. Without
+         this, guests that declare largeHeap=true (games, editors, media
+         apps) run with the standard memory class and OOM where the same
+         guest installed normally would not. The flag only raises the limit
+         (no preallocation), so the host UI process is unaffected in
+         practice. -->
     <application
         android:name=".ModLabApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"

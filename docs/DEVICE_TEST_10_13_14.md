@@ -32,6 +32,7 @@
 | 15 | 客體常用權限宣告 | 客體請求 `READ_SMS`/`CALL_PHONE` 等出現授權對話框而非直接拒絕；客體生物辨識（BiometricPrompt）可喚起 | 待測 |
 | 16 | 客體 PiP / 多視窗 | 支援 PiP 的客體播放中按 Home 進入子母畫面、點按還原不 recreate；分割畫面可 resize 客體 | 待測 |
 | 17 | 客體檔案分享授權 | 客體以 FileProvider 分享檔案/相片給外部 app（FLAG_GRANT_READ_URI_PERMISSION），外部 app 可開啟內容、不出現 Permission Denial；折疊機另測客體 WindowManager 取得 folding feature（非折疊機略過） | 待測 |
+| 18 | 客體 largeHeap | 宣告 `largeHeap=true` 的客體（遊戲/編輯器類）啟動後 `Runtime.maxMemory()` 接近裝置 large memory class（明顯大於標準 class），大量配置記憶體不比正常安裝更早 OOM | 待測 |
 
 ## Android 10（API 29）專屬
 

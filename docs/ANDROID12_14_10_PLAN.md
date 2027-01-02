@@ -116,3 +116,16 @@ Sit 2027-01-01 定案順序：12（API 31/32）→ 13（API 33）→ 14（API 34
 - 修復：全部 stub provider 補 `android:grantUriPermissions="true"`（維持 `exported=false`，僅 host uid 主動授權的特定 URI 可被外部讀寫）。邊界：所有 slot 共用 host uid，跨 slot 授權系統層無法區分，屬既有 uid 共享限制。
 - 同輪補齊：host manifest 補 optional `<uses-library>` `androidx.window.extensions` 與 `androidx.window.sidecar`——客體 Jetpack WindowManager 經 host classloader 載入 OEM 折疊擴充，未宣告時折疊機上客體也拿不到 folding feature；`required=false`，無 OEM 擴充的裝置安裝不受影響。stub activity `configChanges` 補 API 34 的 `grammaticalGender`（舊版未知 bit 解析為不存在，比照 FGS type 名），避免文法性別變更時 stub 連同客體被 recreate。
 - 待真機：任一版本客體分享相片/檔案給外部 app 可開啟（清單共通項 17）；折疊機客體取得 folding feature。未驗證前不宣稱通過。
+
+## Application 屬性客體繼承稽核（2027-01-02，本分支）
+- 前提確認：`<application>` 屬性由真實 host 套件決定，客體自己的宣告只出現在虛擬 ApplicationInfo，不會套用到 slot 程序。逐項核對：`supportsRtl`/`usesCleartextTraffic`/`requestLegacyExternalStorage` 已宣告；`allowBackup=false` 維持（客體 Auto Backup 以 host 身分執行會備份宿主資料，不開放屬刻意決定）。
+- 發現真問題：host 未宣告 `android:largeHeap`。slot 程序的 heap growth limit 在 bind 時依 host 套件的 `FLAG_LARGE_HEAP` 決定（無旗標時 ActivityThread 把 growth limit clamp 到標準 memory class），程式碼中也無 VMRuntime heap 處理。宣告 `largeHeap=true` 的客體（遊戲、編輯器、影音 app）實際只拿到標準 memory class，正常安裝不會 OOM 的場景在沙盒內會 OOM。已修復：host `<application>` 補 `android:largeHeap="true"`（僅提高上限、不預先配置，宿主 UI 程序實務上不受影響）。
+- 已知缺口（未修，待設計/取捨）：
+  - Predictive back：host targetSdk 35 未宣告 `enableOnBackInvokedCallback`，API 33+ 客體的 `OnBackInvokedCallback`/`PredictiveBackHandler` 不會被呼叫（androidx `OnBackPressedCallback` 仍走 KEYCODE_BACK 退路、功能可用但無預測動畫）。不直接補宣告的原因：opt-in 後系統停止派發 `KEYCODE_BACK`/`onBackPressed()`，只靠舊路徑的客體（舊 Flutter、遊戲、WebView 按鍵處理）會退步。正確解法是 stub activity 分兩組（opt-in / legacy）依客體 manifest 旗標與 targetSdk 路由，待設計。
+  - `android:attributionTags`（API 31）：客體以未在 host manifest 宣告的 tag 呼叫 `createAttributionContext()` 會拋 SecurityException；tag 為客體自訂字串、無法預先宣告，待攔截層設計。
+  - `android:directBootAware`：客體 device-encrypted 元件在使用者解鎖前無法運行；host 改宣告 true 會讓 slot 程序在 DE context 啟動、CE 儲存不可用，風險高，待設計。
+  - `android:networkSecurityConfig`：客體自訂 NSC（憑證 pinning、user CA 信任）不生效，host 無 NSC 走系統預設（cleartext 已放行）；動態合併客體 NSC 待設計。
+  - `android:allowNativeHeapPointerTagging`（API 30）/`android:memtagMode`（API 34）：宣告 false 的客體（native 程式碼不相容 tagged pointer/MTE）在支援裝置上仍以 host 預設運行，可能崩潰；host 全域關閉會犧牲其他客體，待取捨。
+  - `android:localeConfig`（API 33）：客體 per-app language 不出現在系統語言選擇器（host 未宣告 localeConfig，宣告了也只列宿主語言）。
+  - `android:zygotePreloadName`（API 29）與 `android:appComponentFactory`：客體 preload class / 自訂 ComponentFactory 不會被呼叫（androidx CoreComponentFactory 缺席多數情況無害，自訂 factory 的客體受影響）。
+- 待真機：任一版本以宣告 largeHeap 的客體（或診斷讀 `Runtime.maxMemory()`）確認接近 large memory class 而非標準 class（清單共通項 18）。未驗證前不宣稱通過。
