@@ -1,0 +1,532 @@
+commit: d84cc68d51dfe0b08891fbfebde77606c9a423ea
+status: success
+run_id: 53261110861
+time: 2027-01-02T06:45:46Z
+--- error highlights ---
+> Task :core:error:spotlessKotlin FROM-CACHE
+> Task :core:error:spotlessKotlinCheck UP-TO-DATE
+> Task :core:error:spotlessKotlinGradle FROM-CACHE
+> Task :core:error:spotlessKotlinGradleCheck UP-TO-DATE
+> Task :core:error:spotlessCheck UP-TO-DATE
+> Task :core:error:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:error:compileKotlin FROM-CACHE
+> Task :core:error:compileJava NO-SOURCE
+> Task :core:error:processResources NO-SOURCE
+> Task :core:error:classes UP-TO-DATE
+> Task :core:error:jar
+> Task :core:error:detekt FROM-CACHE
+> Task :core:error:compileTestKotlin FROM-CACHE
+> Task :core:error:compileTestJava NO-SOURCE
+> Task :core:error:processTestResources NO-SOURCE
+> Task :core:error:testClasses UP-TO-DATE
+> Task :core:error:test FROM-CACHE
+> Task :core:error:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:error:compileKotlin UP-TO-DATE
+> Task :core:error:compileJava NO-SOURCE
+> Task :core:error:processResources NO-SOURCE
+> Task :core:error:classes UP-TO-DATE
+> Task :core:error:jar UP-TO-DATE
+--- lint errors ---
+--- spotless diff ---
+--- gradle-verify tail ---
+> Task :engine:stealth:syncDebugLibJars FROM-CACHE
+> Task :engine:stealth:bundleDebugLocalLintAar
+> Task :engine:xposed:extractDebugAnnotations
+> Task :engine:xposed:mergeDebugGeneratedProguardFiles
+> Task :engine:xposed:mergeDebugConsumerProguardFiles
+> Task :engine:xposed:mergeDebugJavaResource
+> Task :engine:xposed:syncDebugLibJars
+> Task :engine:xposed:bundleDebugLocalLintAar
+> Task :core:testing:compileDebugKotlin
+> Task :core:testing:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:testing:mergeDebugGeneratedProguardFiles
+> Task :core:testing:mergeDebugConsumerProguardFiles
+> Task :core:testing:processDebugJavaRes
+> Task :core:testing:mergeDebugJavaResource
+> Task :core:testing:syncDebugLibJars FROM-CACHE
+> Task :core:testing:bundleDebugLocalLintAar
+> Task :core:testing:bundleLibRuntimeToJarDebug
+> Task :core:testing:createFullJarDebug
+
+> Task :feature:settings:compileDebugKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/AboutModLabSection.kt:150:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/PublicStorageSettingsSection.kt:85:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/StealthSettingsSection.kt:109:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+
+> Task :feature:settings:compileDebugJavaWithJavac
+> Task :feature:settings:transformDebugClassesWithAsm
+> Task :feature:settings:mergeDebugGeneratedProguardFiles
+> Task :feature:settings:mergeDebugConsumerProguardFiles
+> Task :feature:settings:processDebugJavaRes
+> Task :feature:settings:mergeDebugJavaResource
+> Task :feature:settings:syncDebugLibJars
+> Task :feature:settings:bundleDebugLocalLintAar
+> Task :feature:settings:bundleLibCompileToJarDebug
+> Task :feature:settings:bundleLibRuntimeToJarDebug
+> Task :feature:settings:createFullJarDebug
+> Task :feature:settings:generateDebugLintModel
+> Task :core:data:lintAnalyzeDebug
+> Task :engine:sandbox:compileDebugKotlin
+> Task :engine:stealth:lintAnalyzeDebug
+> Task :engine:binder:lintAnalyzeDebug
+
+> Task :engine:sandbox:compileDebugKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/bootstrap/GuestProcessBootstrapper.kt:171:24 Unnecessary safe call on a non-null receiver of type 'ActivityThreadStateBinder'.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/ipc/GuestIpcClient.kt:327:39 Unnecessary non-null assertion (!!) on a non-null receiver of type 'GuestLaunchBundle'.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/process/GuestLaunchOrchestrator.kt:196:35 Condition is always 'true'.
+
+> Task :engine:xposed:lintAnalyzeDebug
+> Task :engine:sandbox:compileDebugJavaWithJavac
+> Task :engine:sandbox:transformDebugClassesWithAsm
+> Task :engine:sandbox:mergeDebugGeneratedProguardFiles
+> Task :engine:sandbox:mergeDebugConsumerProguardFiles
+> Task :engine:sandbox:processDebugJavaRes
+> Task :engine:sandbox:mergeDebugJavaResource
+> Task :engine:sandbox:syncDebugLibJars
+> Task :engine:sandbox:bundleDebugLocalLintAar
+> Task :engine:sandbox:bundleLibCompileToJarDebug
+> Task :app:kspDebugKotlin
+> Task :feature:apps:lintAnalyzeDebug
+> Task :feature:diagnostics:lintAnalyzeDebug
+> Task :engine:sandbox:bundleLibRuntimeToJarDebug
+> Task :engine:sandbox:createFullJarDebug
+> Task :engine:sandbox:generateDebugLintModel
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/app/src/main/kotlin/com/modlab/sandbox/navigation/TopLevelDestination.kt:30:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:hiltCollectClassesDebug
+> Task :app:hiltAggregateDepsDebug FROM-CACHE
+> Task :app:hiltJavaCompileDebug
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :feature:modules:lintAnalyzeDebug
+> Task :core:common:generateDebugAndroidTestLintModel
+> Task :core:common:generateDebugUnitTestLintModel
+> Task :core:common:lintAnalyzeDebugAndroidTest
+> Task :feature:settings:lintAnalyzeDebug
+> Task :core:data:generateDebugAndroidTestLintModel
+> Task :core:data:generateDebugUnitTestLintModel
+> Task :core:common:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :engine:binder:generateDebugAndroidTestLintModel
+> Task :engine:binder:generateDebugUnitTestLintModel
+> Task :core:data:lintAnalyzeDebugAndroidTest
+> Task :engine:sandbox:generateDebugAndroidTestLintModel
+> Task :engine:binder:lintAnalyzeDebugAndroidTest
+> Task :engine:sandbox:generateDebugUnitTestLintModel
+> Task :engine:sandbox:lintAnalyzeDebugAndroidTest
+> Task :core:data:lintAnalyzeDebugUnitTest
+> Task :engine:stealth:generateDebugAndroidTestLintModel
+> Task :engine:stealth:generateDebugUnitTestLintModel
+> Task :engine:stealth:lintAnalyzeDebugAndroidTest
+> Task :engine:stealth:lintAnalyzeDebugUnitTest
+> Task :engine:xposed:generateDebugAndroidTestLintModel
+> Task :engine:xposed:generateDebugUnitTestLintModel
+> Task :engine:xposed:lintAnalyzeDebugAndroidTest
+> Task :engine:sandbox:lintAnalyzeDebug
+> Task :engine:xposed:lintAnalyzeDebugUnitTest
+> Task :feature:apps:generateDebugAndroidTestLintModel
+> Task :feature:apps:generateDebugUnitTestLintModel
+> Task :feature:apps:lintAnalyzeDebugAndroidTest
+> Task :engine:binder:lintAnalyzeDebugUnitTest
+> Task :feature:diagnostics:generateDebugAndroidTestLintModel
+> Task :feature:diagnostics:generateDebugUnitTestLintModel
+> Task :feature:diagnostics:lintAnalyzeDebugAndroidTest
+> Task :feature:apps:lintAnalyzeDebugUnitTest
+> Task :feature:modules:generateDebugAndroidTestLintModel
+> Task :feature:modules:generateDebugUnitTestLintModel
+> Task :feature:modules:lintAnalyzeDebugAndroidTest
+> Task :feature:diagnostics:lintAnalyzeDebugUnitTest
+> Task :feature:settings:generateDebugAndroidTestLintModel
+> Task :feature:settings:generateDebugUnitTestLintModel
+> Task :feature:settings:lintAnalyzeDebugAndroidTest
+> Task :feature:modules:lintAnalyzeDebugUnitTest
+> Task :app:transformDebugClassesWithAsm
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :core:testing:bundleLibCompileToJarDebug
+> Task :feature:settings:lintAnalyzeDebugUnitTest
+> Task :core:common:generateDebugLintReportModel
+
+> Task :core:common:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/core/common/build/reports/lint-results-debug.html
+
+> Task :core:common:lintDebug
+> Task :core:common:kspDebugUnitTestKotlin
+> Task :app:kspDebugUnitTestKotlin
+> Task :core:common:compileDebugUnitTestKotlin
+> Task :core:common:processDebugUnitTestJavaRes
+> Task :core:common:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:common:hiltCollectClassesDebugUnitTest
+> Task :core:common:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :core:common:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :core:common:transformDebugUnitTestClassesWithAsm
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltCollectClassesDebugUnitTest
+> Task :app:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :app:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :app:transformDebugUnitTestClassesWithAsm
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :engine:sandbox:lintAnalyzeDebugUnitTest
+> Task :core:data:generateDebugLintReportModel
+> Task :core:data:lintReportDebug
+> Task :core:data:lintDebug
+> Task :core:common:testDebugUnitTest
+> Task :core:testing:generateDebugAndroidTestLintModel
+> Task :core:testing:generateDebugLintReportModel
+> Task :core:testing:generateDebugUnitTestLintModel
+> Task :core:data:kspDebugUnitTestKotlin
+> Task :core:data:compileDebugUnitTestKotlin
+> Task :core:data:processDebugUnitTestJavaRes
+> Task :core:data:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:data:hiltCollectClassesDebugUnitTest
+> Task :core:data:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :core:data:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :core:data:transformDebugUnitTestClassesWithAsm
+> Task :app:testDebugUnitTest
+> Task :core:testing:lintAnalyzeDebugAndroidTest
+> Task :core:testing:lintAnalyzeDebugUnitTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :core:testing:compileDebugUnitTestKotlin
+> Task :core:testing:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:testing:processDebugUnitTestJavaRes
+> Task :core:testing:lintAnalyzeDebug
+> Task :engine:binder:generateDebugLintReportModel
+
+> Task :engine:binder:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/binder/build/reports/lint-results-debug.html
+
+> Task :engine:binder:lintDebug
+> Task :core:testing:testDebugUnitTest
+
+> Task :core:testing:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/core/testing/build/reports/lint-results-debug.html
+
+> Task :core:testing:lintDebug
+> Task :engine:sandbox:generateDebugLintReportModel
+> Task :core:data:testDebugUnitTest
+> Task :engine:stealth:generateDebugLintReportModel
+
+> Task :engine:stealth:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/stealth/build/reports/lint-results-debug.html
+
+> Task :engine:stealth:lintDebug
+> Task :engine:sandbox:kspDebugUnitTestKotlin
+> Task :engine:stealth:compileDebugUnitTestKotlin
+> Task :engine:stealth:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :engine:stealth:processDebugUnitTestJavaRes
+
+> Task :engine:binder:compileDebugUnitTestKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/binder/src/test/kotlin/com/modlab/sandbox/engine/binder/loopback/BinderLoopbackDispatcherTest.kt:169:17 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'BooleanArray?'.
+
+> Task :engine:binder:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :engine:binder:processDebugUnitTestJavaRes
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :engine:stealth:testDebugUnitTest
+> Task :engine:xposed:generateDebugLintReportModel
+> Task :engine:xposed:lintReportDebug
+> Task :engine:xposed:lintDebug
+> Task :engine:xposed:compileDebugUnitTestKotlin
+> Task :engine:xposed:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :engine:xposed:processDebugUnitTestJavaRes
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :engine:sandbox:compileDebugUnitTestKotlin
+> Task :engine:sandbox:processDebugUnitTestJavaRes
+> Task :engine:sandbox:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :engine:sandbox:hiltCollectClassesDebugUnitTest
+> Task :engine:sandbox:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :engine:sandbox:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :engine:binder:testDebugUnitTest
+> Task :feature:apps:generateDebugLintReportModel
+
+> Task :feature:apps:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/apps/build/reports/lint-results-debug.html
+
+> Task :engine:sandbox:transformDebugUnitTestClassesWithAsm
+> Task :feature:apps:lintDebug
+> Task :feature:apps:kspDebugUnitTestKotlin
+> Task :engine:xposed:testDebugUnitTest
+> Task :feature:diagnostics:generateDebugLintReportModel
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :feature:diagnostics:lintReportDebug
+> Task :feature:diagnostics:lintDebug
+> Task :feature:diagnostics:kspDebugUnitTestKotlin
+> Task :feature:apps:compileDebugUnitTestKotlin
+> Task :feature:apps:processDebugUnitTestJavaRes
+> Task :feature:apps:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:apps:hiltCollectClassesDebugUnitTest
+> Task :feature:apps:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :feature:apps:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:apps:transformDebugUnitTestClassesWithAsm
+> Task :feature:diagnostics:compileDebugUnitTestKotlin
+> Task :feature:diagnostics:processDebugUnitTestJavaRes
+> Task :feature:diagnostics:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:diagnostics:hiltCollectClassesDebugUnitTest
+> Task :feature:diagnostics:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :feature:diagnostics:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:diagnostics:transformDebugUnitTestClassesWithAsm
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :feature:diagnostics:testDebugUnitTest
+> Task :feature:modules:generateDebugLintReportModel
+
+> Task :feature:modules:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/modules/build/reports/lint-results-debug.html
+
+> Task :feature:modules:lintDebug
+> Task :feature:apps:testDebugUnitTest
+> Task :feature:settings:generateDebugLintReportModel
+
+> Task :feature:settings:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/build/reports/lint-results-debug.html
+
+> Task :feature:settings:lintDebug
+> Task :feature:modules:kspDebugUnitTestKotlin
+> Task :feature:settings:kspDebugUnitTestKotlin
+> Task :feature:modules:compileDebugUnitTestKotlin
+> Task :feature:modules:processDebugUnitTestJavaRes
+> Task :feature:modules:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:modules:hiltCollectClassesDebugUnitTest
+> Task :feature:modules:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :feature:modules:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:modules:transformDebugUnitTestClassesWithAsm
+> Task :feature:settings:compileDebugUnitTestKotlin
+> Task :feature:settings:processDebugUnitTestJavaRes
+> Task :feature:settings:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature:settings:hiltCollectClassesDebugUnitTest
+> Task :feature:settings:hiltAggregateDepsDebugUnitTest FROM-CACHE
+> Task :feature:settings:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature:settings:transformDebugUnitTestClassesWithAsm
+> Task :feature:modules:testDebugUnitTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+> Task :feature:settings:testDebugUnitTest
+> Task :engine:sandbox:testDebugUnitTest
+
+> Task :engine:sandbox:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/build/reports/lint-results-debug.html
+
+> Task :engine:sandbox:lintDebug
+> Task :app:lintAnalyzeDebug
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///home/runner/work/modlab-sandbox/modlab-sandbox/app/build/reports/lint-results-debug.html
+
+> Task :app:lintDebug
+> Task :verifyAll
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798871875571.json
+
+BUILD SUCCESSFUL in 4m 35s
+939 actionable tasks: 558 executed, 341 from cache, 40 up-to-date
+--- gradle-assemble tail ---
+> Task :app:extractReleaseVerifyVersionControlInfo
+> Task :app:collectReleaseVerifyDependencies
+> Task :app:sdkReleaseVerifyDependencyData
+> Task :engine:xposed:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :engine:xposed:mergeReleaseJniLibFolders
+> Task :engine:xposed:mergeReleaseNativeLibs
+> Task :engine:xposed:copyReleaseJniLibsProjectOnly
+> Task :engine:xposed:generateReleaseResources FROM-CACHE
+> Task :engine:xposed:packageReleaseResources FROM-CACHE
+> Task :engine:xposed:processReleaseNavigationResources FROM-CACHE
+> Task :engine:xposed:parseReleaseLocalResources FROM-CACHE
+> Task :engine:xposed:generateReleaseRFile FROM-CACHE
+> Task :engine:xposed:javaPreCompileRelease FROM-CACHE
+> Task :engine:xposed:prepareReleaseArtProfile
+> Task :engine:xposed:writeReleaseAarMetadata
+> Task :engine:xposed:extractDeepLinksRelease FROM-CACHE
+> Task :engine:xposed:processReleaseManifest FROM-CACHE
+> Task :engine:xposed:mapReleaseSourceSetPaths
+> Task :engine:xposed:compileReleaseLibraryResources FROM-CACHE
+> Task :engine:xposed:generateReleaseAssets UP-TO-DATE
+> Task :engine:xposed:mergeReleaseAssets
+> Task :app:validateSigningReleaseVerify
+> Task :app:writeReleaseVerifyAppMetadata
+> Task :app:writeReleaseVerifySigningConfigVersions
+> Task :engine:native-io:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :engine:native-io:mergeReleaseJniLibFolders
+> Task :engine:native-io:generateReleaseResources FROM-CACHE
+> Task :engine:native-io:mergeReleaseNativeLibs
+> Task :engine:native-io:packageReleaseResources FROM-CACHE
+> Task :engine:native-io:processReleaseNavigationResources FROM-CACHE
+> Task :engine:native-io:parseReleaseLocalResources FROM-CACHE
+> Task :engine:native-io:generateReleaseRFile FROM-CACHE
+> Task :engine:native-io:compileReleaseKotlin FROM-CACHE
+> Task :engine:native-io:javaPreCompileRelease FROM-CACHE
+> Task :engine:native-io:compileReleaseJavaWithJavac NO-SOURCE
+> Task :engine:native-io:bundleLibCompileToJarRelease
+> Task :engine:native-io:bundleLibRuntimeToJarRelease
+> Task :engine:native-io:copyReleaseJniLibsProjectOnly
+> Task :engine:native-io:mergeReleaseGeneratedProguardFiles
+> Task :engine:native-io:prepareReleaseArtProfile
+> Task :engine:native-io:exportReleaseConsumerProguardFiles
+> Task :engine:native-io:writeReleaseAarMetadata
+> Task :engine:native-io:extractDeepLinksRelease FROM-CACHE
+> Task :engine:native-io:processReleaseManifest FROM-CACHE
+> Task :engine:native-io:mapReleaseSourceSetPaths
+> Task :engine:native-io:compileReleaseLibraryResources FROM-CACHE
+> Task :engine:native-io:processReleaseJavaRes
+> Task :engine:native-io:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseVerifyResources FROM-CACHE
+> Task :engine:native-io:externalNativeBuildRelease
+> Task :engine:native-io:packageReleaseGuestShadowHookShimAsset
+> Task :engine:native-io:mergeReleaseAssets
+> Task :app:mergeReleaseVerifyNativeLibs
+> Task :app:mergeReleaseVerifyArtProfile
+> Task :app:processReleaseVerifyNavigationResources FROM-CACHE
+> Task :app:parseReleaseVerifyLocalResources FROM-CACHE
+> Task :app:generateReleaseVerifyRFile FROM-CACHE
+> Task :app:stripReleaseVerifyDebugSymbols
+> Task :app:compileReleaseVerifyNavigationResources FROM-CACHE
+> Task :app:checkReleaseVerifyAarMetadata
+> Task :app:extractReleaseVerifyNativeSymbolTables FROM-CACHE
+> Task :app:mergeReleaseVerifyNativeDebugMetadata
+> Task :app:processReleaseVerifyMainManifest
+> Task :app:processReleaseVerifyManifest
+> Task :app:mergeReleaseVerifyAssets
+> Task :app:compressReleaseVerifyAssets FROM-CACHE
+> Task :app:processReleaseVerifyManifestForPackage
+> Task :app:processReleaseVerifyResources
+> Task :core:common:compileReleaseKotlin
+> Task :core:common:compileReleaseJavaWithJavac FROM-CACHE
+> Task :core:common:transformReleaseClassesWithAsm FROM-CACHE
+> Task :core:common:bundleLibCompileToJarRelease
+> Task :core:common:bundleLibRuntimeToJarRelease
+> Task :core:data:kspReleaseKotlin FROM-CACHE
+> Task :engine:stealth:compileReleaseKotlin
+> Task :engine:stealth:compileReleaseJavaWithJavac NO-SOURCE
+> Task :engine:stealth:bundleLibCompileToJarRelease
+> Task :engine:stealth:bundleLibRuntimeToJarRelease
+> Task :engine:xposed:compileReleaseKotlin
+> Task :engine:xposed:compileReleaseJavaWithJavac NO-SOURCE
+> Task :engine:xposed:bundleLibCompileToJarRelease
+> Task :engine:xposed:bundleLibRuntimeToJarRelease
+> Task :engine:stealth:mergeReleaseGeneratedProguardFiles
+> Task :engine:stealth:exportReleaseConsumerProguardFiles
+> Task :engine:xposed:mergeReleaseGeneratedProguardFiles
+> Task :engine:xposed:exportReleaseConsumerProguardFiles
+> Task :core:common:mergeReleaseGeneratedProguardFiles
+> Task :core:common:exportReleaseConsumerProguardFiles
+> Task :core:common:processReleaseJavaRes
+> Task :engine:stealth:processReleaseJavaRes
+> Task :engine:xposed:processReleaseJavaRes
+> Task :core:data:compileReleaseKotlin
+> Task :core:data:compileReleaseJavaWithJavac FROM-CACHE
+> Task :core:data:transformReleaseClassesWithAsm FROM-CACHE
+> Task :core:data:bundleLibCompileToJarRelease
+> Task :core:data:bundleLibRuntimeToJarRelease
+> Task :feature:diagnostics:kspReleaseKotlin
+> Task :feature:modules:kspReleaseKotlin
+> Task :feature:apps:kspReleaseKotlin
+> Task :engine:binder:compileReleaseKotlin
+> Task :core:data:mergeReleaseGeneratedProguardFiles
+> Task :core:data:exportReleaseConsumerProguardFiles
+> Task :engine:binder:compileReleaseJavaWithJavac NO-SOURCE
+> Task :engine:binder:bundleLibCompileToJarRelease
+> Task :engine:binder:bundleLibRuntimeToJarRelease
+> Task :engine:sandbox:kspReleaseKotlin FROM-CACHE
+> Task :feature:settings:kspReleaseKotlin
+
+> Task :feature:modules:compileReleaseKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/modules/src/main/kotlin/com/modlab/sandbox/feature/modules/components/ModuleCompatBottomSheet.kt:57:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+
+> Task :feature:settings:compileReleaseKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/AboutModLabSection.kt:150:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/PublicStorageSettingsSection.kt:85:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/settings/src/main/kotlin/com/modlab/sandbox/feature/settings/components/StealthSettingsSection.kt:109:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+
+> Task :feature:modules:compileReleaseJavaWithJavac
+> Task :feature:settings:compileReleaseJavaWithJavac
+
+> Task :feature:apps:compileReleaseKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/apps/src/main/kotlin/com/modlab/sandbox/feature/apps/components/AppStealthPolicySheet.kt:54:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/apps/src/main/kotlin/com/modlab/sandbox/feature/apps/components/HostAppPickerSheet.kt:55:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/feature/apps/src/main/kotlin/com/modlab/sandbox/feature/apps/components/ManualUpdateSheet.kt:50:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+
+> Task :feature:settings:transformReleaseClassesWithAsm
+> Task :feature:settings:mergeReleaseGeneratedProguardFiles
+> Task :feature:modules:transformReleaseClassesWithAsm
+> Task :feature:settings:exportReleaseConsumerProguardFiles
+> Task :feature:modules:mergeReleaseGeneratedProguardFiles
+> Task :feature:modules:exportReleaseConsumerProguardFiles
+> Task :engine:binder:mergeReleaseGeneratedProguardFiles
+> Task :engine:binder:exportReleaseConsumerProguardFiles
+> Task :feature:modules:bundleLibCompileToJarRelease
+> Task :feature:settings:bundleLibCompileToJarRelease
+> Task :feature:modules:bundleLibRuntimeToJarRelease
+> Task :feature:settings:bundleLibRuntimeToJarRelease
+> Task :core:data:processReleaseJavaRes
+> Task :engine:binder:processReleaseJavaRes
+> Task :feature:modules:processReleaseJavaRes
+> Task :feature:settings:processReleaseJavaRes
+> Task :feature:apps:compileReleaseJavaWithJavac
+> Task :feature:apps:processReleaseJavaRes
+> Task :feature:apps:transformReleaseClassesWithAsm
+> Task :feature:apps:mergeReleaseGeneratedProguardFiles
+> Task :feature:apps:exportReleaseConsumerProguardFiles
+> Task :feature:apps:bundleLibCompileToJarRelease
+> Task :feature:apps:bundleLibRuntimeToJarRelease
+> Task :feature:diagnostics:compileReleaseKotlin
+> Task :feature:diagnostics:compileReleaseJavaWithJavac
+> Task :feature:diagnostics:processReleaseJavaRes
+> Task :feature:diagnostics:transformReleaseClassesWithAsm
+> Task :feature:diagnostics:mergeReleaseGeneratedProguardFiles
+> Task :feature:diagnostics:exportReleaseConsumerProguardFiles
+> Task :feature:diagnostics:bundleLibCompileToJarRelease
+> Task :feature:diagnostics:bundleLibRuntimeToJarRelease
+
+> Task :engine:sandbox:compileReleaseKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/bootstrap/GuestProcessBootstrapper.kt:171:24 Unnecessary safe call on a non-null receiver of type 'ActivityThreadStateBinder'.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/ipc/GuestIpcClient.kt:327:39 Unnecessary non-null assertion (!!) on a non-null receiver of type 'GuestLaunchBundle'.
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/engine/sandbox/src/main/kotlin/com/modlab/sandbox/engine/sandbox/process/GuestLaunchOrchestrator.kt:196:35 Condition is always 'true'.
+
+> Task :engine:sandbox:compileReleaseJavaWithJavac FROM-CACHE
+> Task :engine:sandbox:transformReleaseClassesWithAsm FROM-CACHE
+> Task :engine:sandbox:mergeReleaseGeneratedProguardFiles
+> Task :engine:sandbox:exportReleaseConsumerProguardFiles
+> Task :engine:sandbox:bundleLibRuntimeToJarRelease
+> Task :engine:sandbox:processReleaseJavaRes
+> Task :engine:sandbox:bundleLibCompileToJarRelease
+> Task :app:kspReleaseVerifyKotlin
+
+> Task :app:compileReleaseVerifyKotlin
+w: file:///home/runner/work/modlab-sandbox/modlab-sandbox/app/src/main/kotlin/com/modlab/sandbox/navigation/TopLevelDestination.kt:30:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :app:compileReleaseVerifyJavaWithJavac
+> Task :app:hiltCollectClassesReleaseVerify
+> Task :app:hiltAggregateDepsReleaseVerify FROM-CACHE
+> Task :app:hiltJavaCompileReleaseVerify
+> Task :app:processReleaseVerifyJavaRes
+> Task :app:transformReleaseVerifyClassesWithAsm
+> Task :app:mergeReleaseVerifyGeneratedProguardFiles
+> Task :app:mergeReleaseVerifyJavaResource
+> Task :app:expandReleaseVerifyArtProfileWildcards
+> Task :app:produceReleaseVerifyComposeMapping
+> Task :app:reportReleaseVerifyComposeMappingErrors
+> Task :app:minifyReleaseVerifyWithR8
+> Task :app:mergeReleaseVerifyComposeMapping
+> Task :app:convertShrunkResourcesToBinaryReleaseVerify
+> Task :app:optimizeReleaseVerifyResources
+> Task :app:compileReleaseVerifyArtProfile
+> Task :app:packageReleaseVerify
+> Task :app:createReleaseVerifyApkListingFileRedirect
+> Task :app:assembleReleaseVerify
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798872150312.json
+
+BUILD SUCCESSFUL in 3m 16s
+344 actionable tasks: 201 executed, 131 from cache, 12 up-to-date
